@@ -660,7 +660,7 @@ onMounted(load)
                     <div v-else class="flex flex-col gap-2 sm:flex-row">
                       <input type="file" ref="fileInput" class="hidden" @change="handleFileUpload" />
                       <input v-model="form.file_object_key" class="ui-input" :placeholder="copy.placeholders.fileObjectKey" />
-                      <button type="button" class="ui-btn ui-btn-secondary sm:shrink-0" :disabled="uploadingFile || !form.file_id" :title="!form.file_id ? 'Please save to get an ID first' : ''" @click="fileInput?.click()">
+                      <button type="button" class="ui-btn ui-btn-secondary sm:shrink-0" :disabled="uploadingFile || !form.file_id" :title="!form.file_id ? copy.toasts.fileSaveFirst : ''" @click="fileInput?.click()">
                         <Loader2 v-if="uploadingFile" class="h-4 w-4 animate-spin" />
                         <UploadCloud v-else class="h-4 w-4" />
                         {{ uploadingFile ? (copy as any).uploading : (copy as any).uploadFile }}
@@ -678,10 +678,10 @@ onMounted(load)
                     <div v-else class="flex flex-col gap-2 sm:flex-row">
                       <input type="file" ref="thumbnailFileInput" class="hidden" accept="image/*" @change="handleThumbnailFileUpload" />
                       <input v-model="form.thumbnail_object_key" class="ui-input" :placeholder="copy.placeholders.thumbnailObjectKey" />
-                      <button type="button" class="ui-btn ui-btn-secondary sm:shrink-0" :disabled="uploadingThumbnail || !form.file_id" :title="!form.file_id ? 'Please save to get an ID first' : ''" @click="thumbnailFileInput?.click()">
+                      <button type="button" class="ui-btn ui-btn-secondary sm:shrink-0" :disabled="uploadingThumbnail || !form.file_id" :title="!form.file_id ? copy.toasts.fileSaveFirst : ''" @click="thumbnailFileInput?.click()">
                         <Loader2 v-if="uploadingThumbnail" class="h-4 w-4 animate-spin" />
                         <UploadCloud v-else class="h-4 w-4" />
-                        {{ uploadingThumbnail ? (copy as any).uploading : (copy as any).uploadFile }}
+                        {{ uploadingThumbnail ? (copy as any).uploading : (copy as any).uploadThumbnail }}
                       </button>
                     </div>
                   </label>

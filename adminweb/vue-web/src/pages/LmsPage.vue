@@ -2840,7 +2840,7 @@ onMounted(() => {
                           <span><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.courseGpath }}</span>
                           <span class="group/tooltip relative inline-flex cursor-help rounded-md text-slate-400 outline-none transition-colors duration-150 hover:text-slate-700 focus-visible:text-slate-700 focus-visible:ring-2 focus-visible:ring-accent-500/60 focus-visible:ring-offset-1" tabindex="0" :aria-label="copy.courseGpathHint">
                             <Info class="h-4 w-4" aria-hidden="true" />
-                            <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-md bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus/tooltip:opacity-100">
+                            <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-md bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-card transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus/tooltip:opacity-100">
                               {{ copy.courseGpathHint }}
                             </span>
                           </span>
@@ -2944,7 +2944,7 @@ onMounted(() => {
             </button>
           </div>
           <label class="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-medium text-slate-600 ring-1 ring-slate-200 ring-inset">
-            <input v-model="publishedOnly" type="checkbox" />
+            <input v-model="publishedOnly" class="h-4 w-4 shrink-0 accent-accent-600" type="checkbox" />
             {{ copy.publishedOnly }}
           </label>
         </div>
@@ -3059,7 +3059,7 @@ onMounted(() => {
                     <span><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.courseGpath }}</span>
                     <span class="group/tooltip relative inline-flex cursor-help rounded-md text-slate-400 outline-none transition-colors duration-150 hover:text-slate-700 focus-visible:text-slate-700 focus-visible:ring-2 focus-visible:ring-accent-500/60 focus-visible:ring-offset-1" tabindex="0" :aria-label="copy.courseGpathHint">
                       <Info class="h-4 w-4" aria-hidden="true" />
-                      <span role="tooltip" class="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus/tooltip:opacity-100">
+                      <span role="tooltip" class="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-card transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus/tooltip:opacity-100">
                         {{ copy.courseGpathHint }}
                       </span>
                     </span>
@@ -4128,7 +4128,7 @@ onMounted(() => {
                       <input v-model="quizForm.time_limit" class="ui-input tnum" :placeholder="copy.timeLimitPlaceholder" type="number" />
                     </div>
                     <label class="mt-3 inline-flex items-center gap-2 text-sm font-medium text-slate-600">
-                      <input v-model="quizForm.randomize_questions" type="checkbox" />
+                      <input v-model="quizForm.randomize_questions" class="h-4 w-4 shrink-0 accent-accent-600" type="checkbox" />
                       {{ copy.randomizeQuestions }}
                     </label>
                     <p v-if="quizDialogMode === 'create'" class="mt-3 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-900/5">
@@ -4267,7 +4267,7 @@ onMounted(() => {
                         </label>
                       </div>
                       <label class="mt-3 inline-flex items-center gap-2 text-sm font-medium text-slate-600">
-                        <input v-model="questionForm.is_required" type="checkbox" />
+                        <input v-model="questionForm.is_required" class="h-4 w-4 shrink-0 accent-accent-600" type="checkbox" />
                         {{ copy.required }}
                       </label>
                       <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
@@ -4329,7 +4329,7 @@ onMounted(() => {
                           <input v-model="optionForm.sort_order" class="ui-input tnum" :placeholder="copy.sort" type="number" />
                         </label>
                         <label class="inline-flex h-9 shrink-0 items-center gap-2 self-end rounded-lg bg-slate-50 px-3.5 text-sm font-medium text-slate-600 ring-1 ring-slate-200 ring-inset">
-                          <input v-model="optionForm.is_correct" type="checkbox" />
+                          <input v-model="optionForm.is_correct" class="h-4 w-4 shrink-0 accent-accent-600" type="checkbox" />
                           {{ copy.correctAnswer }}
                         </label>
                       </div>

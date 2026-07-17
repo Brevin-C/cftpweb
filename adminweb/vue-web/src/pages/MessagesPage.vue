@@ -768,7 +768,7 @@ onMounted(async () => {
     <!-- 站内信详情弹窗 -->
     <Teleport to="body">
       <Transition name="fade">
-        <div v-if="messageDetailOpen && selectedMessage" class="ui-modal-mask p-0 md:p-6">
+        <div v-if="messageDetailOpen && selectedMessage" class="ui-modal-mask p-0 md:p-6" @click.self="closeMessageDetail">
           <Transition name="pop" appear>
             <section class="ui-modal-panel h-full max-h-none w-full max-w-4xl rounded-none md:h-auto md:max-h-[88vh] md:rounded-xl" role="dialog" aria-modal="true">
               <div class="ui-modal-head">
@@ -807,7 +807,7 @@ onMounted(async () => {
     <!-- 模板详情弹窗 -->
     <Teleport to="body">
       <Transition name="fade">
-        <div v-if="templateDetailOpen && selectedTemplate" class="ui-modal-mask p-0 md:p-6">
+        <div v-if="templateDetailOpen && selectedTemplate" class="ui-modal-mask p-0 md:p-6" @click.self="closeTemplateDetail">
           <Transition name="pop" appear>
             <section class="ui-modal-panel h-full max-h-none w-full max-w-4xl rounded-none md:h-auto md:max-h-[88vh] md:rounded-xl" role="dialog" aria-modal="true">
               <div class="ui-modal-head">

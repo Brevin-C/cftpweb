@@ -192,161 +192,266 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="mx-auto flex min-h-screen w-full max-w-[1480px] flex-col gap-5 px-4 py-5 md:gap-6 md:px-8 md:py-8">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div class="min-w-0">
-        <p class="text-sm font-black uppercase tracking-[0.2em] text-sky-600">{{ copy.eyebrow }}</p>
-        <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950 md:text-4xl">{{ copy.title }}</h1>
-        <p class="mt-2 max-w-3xl text-slate-600">{{ copy.subtitle }}</p>
-      </div>
-      <button class="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-bold shadow-sm" type="button" :disabled="loading" @click="load">
-        <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
-        <RefreshCw v-else class="h-4 w-4" />
-        {{ copy.refresh }}
-      </button>
-    </header>
-
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-      <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <label class="grid gap-2 text-sm font-bold">
-          {{ copy.filters.keyword }}
-          <input v-model="filters.keyword" class="h-11 w-full rounded-xl border border-slate-200 px-3" :placeholder="copy.placeholders.keyword" @keydown.enter="resetAndLoad" />
-        </label>
-        <label class="grid gap-2 text-sm font-bold">
-          {{ copy.filters.sourceService }}
-          <input v-model="filters.source_service" class="h-11 w-full rounded-xl border border-slate-200 px-3" :placeholder="copy.placeholders.sourceService" @keydown.enter="resetAndLoad" />
-        </label>
-        <label class="grid gap-2 text-sm font-bold">
-          {{ copy.filters.action }}
-          <input v-model="filters.action" class="h-11 w-full rounded-xl border border-slate-200 px-3" :placeholder="copy.placeholders.action" @keydown.enter="resetAndLoad" />
-        </label>
-        <label class="grid gap-2 text-sm font-bold">
-          {{ copy.filters.status }}
-          <input v-model="filters.status" class="h-11 w-full rounded-xl border border-slate-200 px-3" :placeholder="copy.placeholders.status" @keydown.enter="resetAndLoad" />
-        </label>
-        <label class="grid gap-2 text-sm font-bold">
-          {{ copy.filters.operator }}
-          <input v-model="filters.operator_id" class="h-11 w-full rounded-xl border border-slate-200 px-3" :placeholder="copy.placeholders.operator" @keydown.enter="resetAndLoad" />
-        </label>
-        <label class="grid gap-2 text-sm font-bold">
-          {{ copy.filters.resourceType }}
-          <input v-model="filters.resource_type" class="h-11 w-full rounded-xl border border-slate-200 px-3" :placeholder="copy.placeholders.resourceType" @keydown.enter="resetAndLoad" />
-        </label>
-        <label class="grid gap-2 text-sm font-bold">
-          {{ copy.filters.resourceId }}
-          <input v-model="filters.resource_id" class="h-11 w-full rounded-xl border border-slate-200 px-3" :placeholder="copy.placeholders.resourceId" @keydown.enter="resetAndLoad" />
-        </label>
-        <label class="grid gap-2 text-sm font-bold">
-          {{ copy.filters.startTime }}
-          <input v-model="filters.start_time" class="h-11 w-full rounded-xl border border-slate-200 px-3" type="datetime-local" />
-        </label>
-        <label class="grid gap-2 text-sm font-bold">
-          {{ copy.filters.endTime }}
-          <input v-model="filters.end_time" class="h-11 w-full rounded-xl border border-slate-200 px-3" type="datetime-local" />
-        </label>
-        <button class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-black text-white shadow-sm md:mt-7" type="button" @click="resetAndLoad">
-          <Search class="h-4 w-4" />
-          {{ copy.search }}
-        </button>
-      </div>
-    </section>
-
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:rounded-3xl">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 md:p-5">
-        <div class="min-w-0">
-          <h2 class="text-xl font-black">{{ copy.listTitle }}</h2>
-          <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
-        </div>
-        <span class="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-500">{{ copy.totalText(total) }}</span>
-      </div>
-
-      <div v-if="loading" class="px-4 py-10 text-center text-slate-500 md:p-12">
-        <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
-        {{ copy.loading }}
-      </div>
-      <div v-else-if="!logs.length" class="px-4 py-10 text-center text-slate-500 md:p-12">{{ copy.empty }}</div>
-      <div v-else>
-        <div class="hidden grid-cols-[180px_130px_minmax(0,1fr)_180px_120px] gap-4 border-b border-slate-100 bg-slate-50 px-5 py-3 text-xs font-black uppercase tracking-wide text-slate-400 lg:grid">
-          <span>{{ copy.columns.time }}</span>
-          <span>{{ copy.columns.service }}</span>
-          <span>{{ copy.columns.summary }}</span>
-          <span>{{ copy.columns.operator }}</span>
-          <span class="text-center">{{ copy.columns.status }}</span>
-        </div>
-        <button
-          v-for="item in logs"
-          :key="auditId(item)"
-          class="grid w-full gap-3 border-b border-slate-100 px-4 py-4 text-left transition last:border-b-0 hover:bg-slate-50 md:px-5 lg:grid-cols-[180px_130px_minmax(0,1fr)_180px_120px] lg:items-center lg:gap-4"
-          :class="auditId(item) === auditId(selected) ? 'bg-sky-50/70' : ''"
-          type="button"
-          @click="openDetail(item)"
-        >
-          <span class="text-sm font-semibold text-slate-600">{{ formatDate(fieldText(item, ["created_at"])) }}</span>
-          <span class="font-mono text-xs font-black uppercase text-sky-700">{{ fieldText(item, ["source_service"]) }}</span>
-          <span class="min-w-0">
-            <span class="block break-words text-base font-black text-slate-950 lg:truncate">{{ fieldText(item, ["summary_text", "action"]) }}</span>
-            <span class="mt-1 block break-all text-xs font-semibold text-slate-500 lg:truncate">{{ fieldText(item, ["resource_display_name", "resource_id", "audit_ulid"]) }}</span>
-          </span>
-          <span class="break-all text-sm font-bold text-slate-700 lg:truncate">{{ fieldText(item, ["operator_name", "operator_id"]) }}</span>
-          <span class="justify-self-start rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-black uppercase text-slate-600 lg:justify-self-center">
-            {{ fieldText(item, ["status"]) }}
-          </span>
-        </button>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-4 py-4 md:p-5">
-        <span class="w-full text-sm font-bold text-slate-500 md:mr-auto md:w-auto">{{ copy.pageText(page, totalPages) }}</span>
-        <button class="flex-1 rounded-xl border px-4 py-2 font-bold disabled:opacity-40 md:flex-none" type="button" :disabled="!canPrevious || loading" @click="previousPage">{{ copy.prev }}</button>
-        <button class="flex-1 rounded-xl border px-4 py-2 font-bold disabled:opacity-40 md:flex-none" type="button" :disabled="!canNext || loading" @click="nextPage">{{ copy.next }}</button>
-      </div>
-    </section>
-
-    <section v-if="detailOpen" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/50 p-0 md:p-6">
-      <div class="flex h-full max-h-none w-full max-w-[980px] flex-col overflow-hidden rounded-none bg-white shadow-2xl md:h-auto md:max-h-[88vh] md:rounded-3xl">
-        <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 md:p-5">
-          <div class="min-w-0">
-            <h2 class="text-xl font-black">{{ copy.detailTitle }}</h2>
-            <p class="mt-1 break-all text-sm text-slate-500">{{ auditId(selected) }}</p>
-          </div>
-          <button class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:bg-slate-50 hover:text-slate-900" type="button" :aria-label="copy.close" @click="detailOpen = false">
-            <X class="h-5 w-5" />
+  <main class="min-h-screen">
+    <!-- 粘性紧凑顶栏 -->
+    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div class="flex h-14 items-center gap-3 pl-14 pr-4 md:pl-6 md:pr-6">
+        <h1 class="shrink-0 text-lg font-semibold tracking-tight text-ink" :title="copy.subtitle">{{ copy.title }}</h1>
+        <p class="hidden min-w-0 truncate text-xs text-slate-400 lg:block">{{ copy.subtitle }}</p>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <button class="ui-btn ui-btn-primary px-2.5 sm:px-3.5" type="button" :disabled="loading" @click="load">
+            <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
+            <RefreshCw v-else class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ copy.refresh }}</span>
           </button>
         </div>
-
-        <div v-if="detailLoading" class="px-4 py-10 text-center text-slate-500 md:p-12">
-          <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
-          {{ copy.detailLoading }}
-        </div>
-        <div v-else class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-5">
-          <div class="grid gap-4 md:grid-cols-3">
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <div class="text-xs font-black uppercase text-slate-400">{{ copy.summaryCards.service }}</div>
-              <div class="mt-2 break-words text-lg font-black text-slate-950">{{ fieldText(summary(detail), ["source_service"]) }}</div>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <div class="text-xs font-black uppercase text-slate-400">{{ copy.summaryCards.action }}</div>
-              <div class="mt-2 break-words text-lg font-black text-slate-950">{{ fieldText(summary(detail), ["action"]) }}</div>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <div class="text-xs font-black uppercase text-slate-400">{{ copy.summaryCards.resource }}</div>
-              <div class="mt-2 break-words text-lg font-black text-slate-950">{{ fieldText(summary(detail), ["resource_display_name", "resource_id"]) }}</div>
-            </div>
-          </div>
-
-          <div class="rounded-2xl border border-slate-200 bg-slate-50">
-            <div class="flex items-center gap-2 border-b border-slate-200 px-4 py-3 text-sm font-black">
-              <FileText class="h-4 w-4 text-blue-700" />
-              {{ copy.detailFields }}
-            </div>
-            <div class="divide-y divide-slate-200 px-4">
-              <div v-for="[key, value] in detailEntries" :key="key" class="grid gap-2 py-3 text-sm md:grid-cols-[170px_1fr]">
-                <div class="text-[11px] font-black uppercase text-slate-400">{{ humanizeKey(key) }}</div>
-                <pre class="whitespace-pre-wrap break-words font-sans font-semibold text-slate-700">{{ prettyValue(value) }}</pre>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
-    </section>
-  </section>
+    </header>
+
+    <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
+      <section class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
+            </div>
+            <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
+          </div>
+          <!-- 筛选区 -->
+          <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.keyword }}</span>
+              <div class="relative">
+                <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input v-model="filters.keyword" class="ui-input pl-9" :placeholder="copy.placeholders.keyword" @keydown.enter="resetAndLoad" />
+              </div>
+            </label>
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.sourceService }}</span>
+              <input v-model="filters.source_service" class="ui-input" :placeholder="copy.placeholders.sourceService" @keydown.enter="resetAndLoad" />
+            </label>
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.action }}</span>
+              <input v-model="filters.action" class="ui-input" :placeholder="copy.placeholders.action" @keydown.enter="resetAndLoad" />
+            </label>
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.status }}</span>
+              <input v-model="filters.status" class="ui-input" :placeholder="copy.placeholders.status" @keydown.enter="resetAndLoad" />
+            </label>
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.operator }}</span>
+              <input v-model="filters.operator_id" class="ui-input" :placeholder="copy.placeholders.operator" @keydown.enter="resetAndLoad" />
+            </label>
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.resourceType }}</span>
+              <input v-model="filters.resource_type" class="ui-input" :placeholder="copy.placeholders.resourceType" @keydown.enter="resetAndLoad" />
+            </label>
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.resourceId }}</span>
+              <input v-model="filters.resource_id" class="ui-input" :placeholder="copy.placeholders.resourceId" @keydown.enter="resetAndLoad" />
+            </label>
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.startTime }}</span>
+              <input v-model="filters.start_time" class="ui-input tnum" type="datetime-local" />
+            </label>
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.endTime }}</span>
+              <input v-model="filters.end_time" class="ui-input tnum" type="datetime-local" />
+            </label>
+            <button class="ui-btn ui-btn-primary self-end" type="button" @click="resetAndLoad">
+              <Search class="h-4 w-4" />
+              {{ copy.search }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 移动端卡片列表 -->
+        <div class="md:hidden">
+          <div v-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+            <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+            {{ copy.loading }}
+          </div>
+          <div v-else-if="!logs.length" class="ui-empty">
+            <div class="ui-empty-icon">
+              <Inbox class="h-5 w-5" />
+            </div>
+            <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
+          </div>
+          <div v-else class="divide-y divide-slate-100">
+            <article
+              v-for="item in logs"
+              :key="auditId(item)"
+              class="cursor-pointer px-4 py-4 transition-colors duration-150"
+              :class="auditId(item) === auditId(selected) ? 'bg-accent-50/60' : ''"
+              role="button"
+              tabindex="0"
+              @click="openDetail(item)"
+              @keydown.enter.prevent="openDetail(item)"
+              @keydown.space.prevent="openDetail(item)"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="break-words text-sm font-medium text-ink">{{ fieldText(item, ["summary_text", "action"]) }}</div>
+                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ fieldText(item, ["resource_display_name", "resource_id", "audit_ulid"]) }}</div>
+                </div>
+                <span class="ui-badge shrink-0" :class="statusBadgeClass(fieldText(item, ['status']))">{{ fieldText(item, ["status"]) }}</span>
+              </div>
+              <div class="mt-3 divide-y divide-slate-100 text-sm">
+                <div class="flex items-start justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.columns.time }}</span>
+                  <span class="tnum break-all text-right text-slate-700">{{ formatDate(fieldText(item, ["created_at"])) }}</span>
+                </div>
+                <div class="flex items-start justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.columns.service }}</span>
+                  <span class="break-all text-right text-slate-700">{{ fieldText(item, ["source_service"]) }}</span>
+                </div>
+                <div class="flex items-start justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.columns.operator }}</span>
+                  <span class="tnum break-all text-right text-slate-700">{{ fieldText(item, ["operator_name", "operator_id"]) }}</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- 桌面端表格 -->
+        <div class="hidden overflow-x-auto md:block">
+          <table class="w-full min-w-[1000px] text-left text-sm">
+            <thead class="ui-table-head">
+              <tr>
+                <th class="ui-th w-44 whitespace-nowrap">{{ copy.columns.time }}</th>
+                <th class="ui-th w-32 whitespace-nowrap">{{ copy.columns.service }}</th>
+                <th class="ui-th">{{ copy.columns.summary }}</th>
+                <th class="ui-th w-44 whitespace-nowrap">{{ copy.columns.operator }}</th>
+                <th class="ui-th w-28 whitespace-nowrap">{{ copy.columns.status }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-if="loading">
+                <td colspan="5" class="px-4 py-12 text-center text-sm text-slate-400">
+                  <Loader2 class="mr-2 inline h-4 w-4 animate-spin text-accent-500" />
+                  {{ copy.loading }}
+                </td>
+              </tr>
+              <tr v-else-if="!logs.length">
+                <td colspan="5">
+                  <div class="ui-empty">
+                    <div class="ui-empty-icon">
+                      <Inbox class="h-5 w-5" />
+                    </div>
+                    <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
+                  </div>
+                </td>
+              </tr>
+              <template v-else>
+                <tr
+                  v-for="item in logs"
+                  :key="auditId(item)"
+                  class="cursor-pointer transition-colors duration-150 hover:bg-slate-50"
+                  :class="auditId(item) === auditId(selected) ? 'bg-accent-50/60' : ''"
+                  role="button"
+                  tabindex="0"
+                  @click="openDetail(item)"
+                  @keydown.enter.prevent="openDetail(item)"
+                  @keydown.space.prevent="openDetail(item)"
+                >
+                  <td class="ui-td tnum w-44 whitespace-nowrap text-slate-600">{{ formatDate(fieldText(item, ["created_at"])) }}</td>
+                  <td class="ui-td w-32 whitespace-nowrap text-slate-600">{{ fieldText(item, ["source_service"]) }}</td>
+                  <td class="ui-td">
+                    <div class="break-words font-medium text-ink">{{ fieldText(item, ["summary_text", "action"]) }}</div>
+                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ fieldText(item, ["resource_display_name", "resource_id", "audit_ulid"]) }}</div>
+                  </td>
+                  <td class="ui-td tnum w-44 break-all text-slate-600">{{ fieldText(item, ["operator_name", "operator_id"]) }}</td>
+                  <td class="ui-td w-28 whitespace-nowrap">
+                    <span class="ui-badge" :class="statusBadgeClass(fieldText(item, ['status']))">{{ fieldText(item, ["status"]) }}</span>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 分页条 -->
+        <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:justify-end md:px-5">
+          <span class="tnum text-xs text-slate-400">{{ copy.pageText(page, totalPages) }}</span>
+          <div class="flex items-center gap-2">
+            <button class="ui-page-btn" type="button" :disabled="!canPrevious || loading" @click="previousPage">
+              {{ copy.prev }}
+            </button>
+            <button class="ui-page-btn" type="button" :disabled="!canNext || loading" @click="nextPage">
+              {{ copy.next }}
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 详情弹窗 -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="detailOpen" class="ui-modal-mask p-0 md:p-6">
+          <Transition name="pop" appear>
+            <section class="ui-modal-panel h-full max-h-none w-full max-w-4xl rounded-none md:h-auto md:max-h-[88vh] md:rounded-xl" role="dialog" aria-modal="true">
+              <div class="ui-modal-head">
+                <div class="flex min-w-0 items-center gap-3">
+                  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600">
+                    <FileText class="h-4.5 w-4.5" />
+                  </span>
+                  <div class="min-w-0">
+                    <h3 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h3>
+                    <p class="tnum mt-0.5 truncate text-xs text-slate-400">{{ auditId(selected) }}</p>
+                  </div>
+                </div>
+                <button
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  type="button"
+                  :aria-label="copy.close"
+                  @click="detailOpen = false"
+                >
+                  <X class="h-4 w-4" />
+                </button>
+              </div>
+
+              <div v-if="detailLoading" class="ui-modal-body">
+                <div class="flex items-center justify-center gap-2 py-12 text-sm text-slate-400">
+                  <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+                  {{ copy.detailLoading }}
+                </div>
+              </div>
+              <div v-else class="ui-modal-body space-y-4">
+                <div class="grid gap-3 md:grid-cols-3">
+                  <div class="rounded-lg bg-slate-50 p-3.5 ring-1 ring-slate-900/5">
+                    <span class="ui-label">{{ copy.summaryCards.service }}</span>
+                    <div class="mt-1 break-words text-sm font-medium text-ink">{{ fieldText(summary(detail), ["source_service"]) }}</div>
+                  </div>
+                  <div class="rounded-lg bg-slate-50 p-3.5 ring-1 ring-slate-900/5">
+                    <span class="ui-label">{{ copy.summaryCards.action }}</span>
+                    <div class="mt-1 break-words text-sm font-medium text-ink">{{ fieldText(summary(detail), ["action"]) }}</div>
+                  </div>
+                  <div class="rounded-lg bg-slate-50 p-3.5 ring-1 ring-slate-900/5">
+                    <span class="ui-label">{{ copy.summaryCards.resource }}</span>
+                    <div class="mt-1 break-words text-sm font-medium text-ink">{{ fieldText(summary(detail), ["resource_display_name", "resource_id"]) }}</div>
+                  </div>
+                </div>
+
+                <div class="rounded-lg ring-1 ring-slate-900/5">
+                  <div class="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-medium text-slate-700">
+                    <FileText class="h-4 w-4 text-accent-600" />
+                    {{ copy.detailFields }}
+                  </div>
+                  <div class="divide-y divide-slate-100 px-4">
+                    <div v-for="[key, value] in detailEntries" :key="key" class="grid gap-2 py-3 text-sm md:grid-cols-[170px_1fr]">
+                      <div class="ui-label pt-0.5">{{ humanizeKey(key) }}</div>
+                      <pre class="tnum whitespace-pre-wrap break-words font-sans text-sm text-slate-700">{{ prettyValue(value) }}</pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </Transition>
+        </div>
+      </Transition>
+    </Teleport>
+  </main>
 </template>

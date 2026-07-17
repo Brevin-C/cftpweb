@@ -179,138 +179,146 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="mx-auto flex min-h-screen w-full max-w-[1480px] flex-col gap-5 px-4 py-5 md:gap-6 md:px-8 md:py-8">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div class="min-w-0">
-        <h1 class="text-3xl font-black tracking-tight md:text-4xl">{{ copy.title }}</h1>
-        <p class="mt-2 text-slate-600">{{ copy.subtitle }}</p>
+  <main class="min-h-screen">
+    <!-- 粘性紧凑顶栏 -->
+    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div class="flex h-14 items-center gap-3 pl-14 pr-4 md:pl-6 md:pr-6">
+        <h1 class="shrink-0 text-lg font-semibold tracking-tight text-ink" :title="copy.subtitle">{{ copy.title }}</h1>
+        <p class="hidden min-w-0 truncate text-xs text-slate-400 lg:block">{{ copy.subtitle }}</p>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <button class="ui-btn ui-btn-secondary px-2.5 sm:px-3.5" type="button" :disabled="profileLoading" @click="loadProfile">
+            <Loader2 v-if="profileLoading" class="h-4 w-4 animate-spin" />
+            <RefreshCw v-else class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ copy.reload }}</span>
+          </button>
+        </div>
       </div>
-      <button class="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-bold shadow-sm" type="button" @click="loadProfile">
-        <RefreshCw class="h-4 w-4" :class="profileLoading ? 'animate-spin' : ''" />
-        {{ copy.reload }}
-      </button>
     </header>
 
-    <div class="flex flex-col gap-5 md:gap-6">
-      <section class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm md:rounded-3xl">
-        <div class="grid gap-3 md:grid-cols-2">
+    <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
+      <!-- 分段控件 Tabs -->
+      <div class="ui-tabs" role="tablist">
         <button
           v-for="section in sections"
           :key="section.key"
-          class="grid min-h-20 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border border-transparent px-4 py-4 text-left transition hover:bg-sky-50 md:px-5"
-          :class="activeSection === section.key ? 'border-sky-200 bg-sky-50 shadow-sm shadow-sky-100' : ''"
+          class="ui-tab"
+          :class="activeSection === section.key ? 'ui-tab-active' : ''"
           type="button"
+          role="tab"
+          :aria-selected="activeSection === section.key"
+          :title="section.description"
           @click="activeSection = section.key"
         >
-          <div class="min-w-0">
-            <div class="break-words font-black">{{ section.title }}</div>
-            <div class="mt-1 break-words text-sm text-slate-500">{{ section.description }}</div>
-          </div>
-          <span class="h-fit shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">{{ section.count }}</span>
+          {{ section.title }}
+          <span v-if="section.count" class="tnum rounded bg-slate-200/70 px-1.5 text-[11px] text-slate-500">{{ section.count }}</span>
         </button>
-        </div>
-      </section>
+      </div>
 
-      <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:rounded-3xl">
-        <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-4 py-4 md:px-5">
-          <div class="min-w-0">
-            <h2 class="text-xl font-black">{{ activeSection === "profile" ? copy.sections.profile.title : copy.sections.password.title }}</h2>
-            <p class="mt-1 text-sm text-slate-500">
-              {{ activeSection === "profile" ? copy.sections.profile.detail : copy.sections.password.detail }}
-            </p>
+      <!-- 内容卡片 -->
+      <section class="ui-card mt-4 overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-[15px] font-semibold text-ink">{{ activeSection === "profile" ? copy.sections.profile.title : copy.sections.password.title }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">
+                {{ activeSection === "profile" ? copy.sections.profile.detail : copy.sections.password.detail }}
+              </p>
+            </div>
+            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600">
+              <UserRound v-if="activeSection === 'profile'" class="h-4.5 w-4.5" />
+              <Shield v-else class="h-4.5 w-4.5" />
+            </div>
           </div>
-          <UserRound v-if="activeSection === 'profile'" class="h-5 w-5 shrink-0 text-blue-600" />
-          <Shield v-else class="h-5 w-5 shrink-0 text-blue-600" />
         </div>
 
-        <form v-if="activeSection === 'profile'" class="space-y-5 p-4 md:space-y-6 md:p-5" @submit.prevent="saveProfile">
-          <div v-if="profileLoading" class="rounded-2xl bg-slate-50 px-4 py-8 text-center text-slate-500 md:p-8">
-            <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
+        <form v-if="activeSection === 'profile'" class="space-y-5 p-4 md:p-5" @submit.prevent="saveProfile">
+          <div v-if="profileLoading" class="flex items-center justify-center gap-2 rounded-lg bg-slate-50 px-4 py-12 text-center text-sm text-slate-400 ring-1 ring-slate-900/5">
+            <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
             {{ copy.loadingProfile }}
           </div>
 
           <div class="grid gap-4 md:grid-cols-2">
-            <label class="block">
-              <span class="text-sm font-bold">{{ copy.labels.loginId }}</span>
-              <input v-model="profile.name" class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-slate-500" disabled />
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.labels.loginId }}</span>
+              <input v-model="profile.name" class="ui-input" disabled />
             </label>
-            <label class="block">
-              <span class="text-sm font-bold">{{ copy.labels.email }}</span>
-              <input v-model="profile.email" class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-slate-500" disabled />
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.labels.email }}</span>
+              <input v-model="profile.email" class="ui-input" disabled />
             </label>
-            <label class="block">
-              <span class="text-sm font-bold">{{ copy.labels.displayName }}</span>
-              <input v-model.trim="profile.display_name" class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" maxlength="80" :placeholder="copy.placeholders.displayName" />
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.labels.displayName }}</span>
+              <input v-model.trim="profile.display_name" class="ui-input" maxlength="80" :placeholder="copy.placeholders.displayName" />
             </label>
-            <label class="block">
-              <span class="text-sm font-bold">{{ copy.labels.realName }}</span>
-              <input v-model.trim="profile.real_name" class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" maxlength="80" :placeholder="copy.placeholders.realName" />
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.labels.realName }}</span>
+              <input v-model.trim="profile.real_name" class="ui-input" maxlength="80" :placeholder="copy.placeholders.realName" />
             </label>
-            <label class="block">
-              <span class="text-sm font-bold">{{ copy.labels.gender }}</span>
-              <select v-model="profile.gender" class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3">
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.labels.gender }}</span>
+              <select v-model="profile.gender" class="ui-input">
                 <option value="">{{ copy.placeholders.selectGender }}</option>
                 <option :value="GENDER_MALE">{{ copy.genders.male }}</option>
                 <option :value="GENDER_FEMALE">{{ copy.genders.female }}</option>
               </select>
             </label>
-            <label class="block">
-              <span class="text-sm font-bold">{{ copy.labels.birthday }}</span>
-              <input v-model="profile.birthday" class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" type="date" />
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.labels.birthday }}</span>
+              <input v-model="profile.birthday" class="ui-input tnum" type="date" />
             </label>
-            <label class="block">
-              <span class="text-sm font-bold">{{ copy.labels.affiliation }}</span>
-              <input v-model.trim="profile.affiliation" class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" maxlength="160" :placeholder="copy.placeholders.affiliation" />
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.labels.affiliation }}</span>
+              <input v-model.trim="profile.affiliation" class="ui-input" maxlength="160" :placeholder="copy.placeholders.affiliation" />
             </label>
-            <label class="block">
-              <span class="text-sm font-bold">{{ copy.labels.title }}</span>
-              <input v-model.trim="profile.title" class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" maxlength="120" :placeholder="copy.placeholders.title" />
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.labels.title }}</span>
+              <input v-model.trim="profile.title" class="ui-input" maxlength="120" :placeholder="copy.placeholders.title" />
             </label>
-            <label class="block md:col-span-2">
-              <span class="text-sm font-bold">{{ copy.labels.education }}</span>
-              <input v-model.trim="profile.education" class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" maxlength="200" :placeholder="copy.placeholders.education" />
+            <label class="grid gap-1.5 md:col-span-2">
+              <span class="ui-label">{{ copy.labels.education }}</span>
+              <input v-model.trim="profile.education" class="ui-input" maxlength="200" :placeholder="copy.placeholders.education" />
             </label>
-            <label class="block md:col-span-2">
-              <span class="text-sm font-bold">{{ copy.labels.bio }}</span>
-              <textarea v-model.trim="profile.bio" class="mt-2 min-h-28 w-full rounded-xl border border-slate-200 p-4" :maxlength="BIO_MAX_LENGTH" :placeholder="copy.placeholders.bio" />
-              <span class="mt-1 block text-right text-xs text-slate-400">{{ copy.bioCount(profile.bio.length, BIO_MAX_LENGTH) }}</span>
+            <label class="grid gap-1.5 md:col-span-2">
+              <span class="ui-label">{{ copy.labels.bio }}</span>
+              <textarea v-model.trim="profile.bio" class="ui-textarea min-h-28" :maxlength="BIO_MAX_LENGTH" :placeholder="copy.placeholders.bio" />
+              <span class="tnum block text-right text-xs text-slate-400">{{ copy.bioCount(profile.bio.length, BIO_MAX_LENGTH) }}</span>
             </label>
           </div>
 
-          <button class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50 md:w-auto" :disabled="profileSaving" type="submit">
+          <button class="ui-btn ui-btn-primary w-full md:w-auto" :disabled="profileSaving" type="submit">
             <Loader2 v-if="profileSaving" class="h-4 w-4 animate-spin" />
             <Save v-else class="h-4 w-4" />
             {{ profileSaving ? copy.saving : copy.saveProfile }}
           </button>
         </form>
 
-        <form v-else class="space-y-5 p-4 md:space-y-6 md:p-5" @submit.prevent="savePassword">
+        <form v-else class="space-y-5 p-4 md:p-5" @submit.prevent="savePassword">
           <div class="grid gap-4 md:grid-cols-2">
-            <label class="block">
-              <span class="inline-flex items-center text-sm font-bold">
+            <label class="grid gap-1.5">
+              <span class="ui-label inline-flex items-center">
                 <span class="mr-1 text-red-500" aria-hidden="true">*</span>
                 {{ copy.labels.oldPassword }}
               </span>
-              <input v-model="oldPassword" autocomplete="current-password" class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" maxlength="128" required type="password" />
+              <input v-model="oldPassword" autocomplete="current-password" class="ui-input" maxlength="128" required type="password" />
             </label>
-            <label class="block">
-              <span class="inline-flex items-center text-sm font-bold">
+            <label class="grid gap-1.5">
+              <span class="ui-label inline-flex items-center">
                 <span class="mr-1 text-red-500" aria-hidden="true">*</span>
                 {{ copy.labels.newPassword }}
               </span>
-              <input v-model="newPassword" autocomplete="new-password" class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" maxlength="128" minlength="8" required type="password" />
-              <span class="mt-1 block text-xs text-slate-400">{{ copy.passwordHint }}</span>
+              <input v-model="newPassword" autocomplete="new-password" class="ui-input" maxlength="128" minlength="8" required type="password" />
+              <span class="text-xs text-slate-400">{{ copy.passwordHint }}</span>
             </label>
-            <label class="block md:col-span-2">
-              <span class="inline-flex items-center text-sm font-bold">
+            <label class="grid gap-1.5 md:col-span-2">
+              <span class="ui-label inline-flex items-center">
                 <span class="mr-1 text-red-500" aria-hidden="true">*</span>
                 {{ copy.labels.confirmPassword }}
               </span>
-              <input v-model="confirmPassword" autocomplete="new-password" class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" maxlength="128" minlength="8" required type="password" />
+              <input v-model="confirmPassword" autocomplete="new-password" class="ui-input" maxlength="128" minlength="8" required type="password" />
             </label>
           </div>
 
-          <button class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50 md:w-auto" :disabled="passwordSaving" type="submit">
+          <button class="ui-btn ui-btn-primary w-full md:w-auto" :disabled="passwordSaving" type="submit">
             <Loader2 v-if="passwordSaving" class="h-4 w-4 animate-spin" />
             <Shield v-else class="h-4 w-4" />
             {{ passwordSaving ? copy.updating : copy.updatePassword }}
@@ -318,5 +326,5 @@ onMounted(() => {
         </form>
       </section>
     </div>
-  </section>
+  </main>
 </template>

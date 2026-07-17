@@ -727,7 +727,8 @@ onMounted(async () => {
             <span class="hidden sm:inline">{{ copy.backToList }}</span>
           </button>
           <button class="ui-btn ui-btn-primary px-2.5 sm:px-3.5" type="button" @click="reloadSelected">
-            <RefreshCw class="h-4 w-4" :class="loading || detailLoading ? 'animate-spin' : ''" />
+            <Loader2 v-if="loading || detailLoading" class="h-4 w-4 animate-spin" />
+            <RefreshCw v-else class="h-4 w-4" />
             <span class="hidden sm:inline">{{ copy.refresh }}</span>
           </button>
         </div>

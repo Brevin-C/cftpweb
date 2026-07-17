@@ -982,7 +982,7 @@ onMounted(() => {
           <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
             <input v-model="categoryFilter" class="ui-input sm:max-w-xs" :placeholder="copy.categoryPlaceholder" />
             <label class="inline-flex h-9 shrink-0 cursor-pointer select-none items-center gap-2 rounded-lg bg-white px-3 text-sm font-medium text-slate-600 ring-1 ring-slate-200 ring-inset">
-              <input v-model="onlyCurrent" type="checkbox" class="h-4 w-4" />
+              <input v-model="onlyCurrent" type="checkbox" class="h-4 w-4 shrink-0 accent-accent-600" />
               {{ copy.onlyCurrent }}
             </label>
           </div>
@@ -1390,7 +1390,7 @@ onMounted(() => {
                                   <input :value="fieldValue(selectedUnitItem.unit, 'form_code')" :disabled="isStructureLocked()" class="ui-input tnum" @input="setField(selectedUnitItem?.unit, 'form_code', eventValue($event))" />
                                 </label>
                                 <label class="mb-4 inline-flex cursor-pointer items-center gap-2 self-end text-sm font-medium text-slate-700">
-                                  <input :checked="boolValue(selectedUnitItem.unit, 'allow_exemption')" :disabled="isStructureLocked()" type="checkbox" class="h-4 w-4" @change="setField(selectedUnitItem?.unit, 'allow_exemption', eventChecked($event))" />
+                                  <input :checked="boolValue(selectedUnitItem.unit, 'allow_exemption')" :disabled="isStructureLocked()" type="checkbox" class="h-4 w-4 shrink-0 accent-accent-600" @change="setField(selectedUnitItem?.unit, 'allow_exemption', eventChecked($event))" />
                                   {{ copy.fields.allowExemption }}
                                 </label>
                               </div>
@@ -1406,7 +1406,7 @@ onMounted(() => {
                                 <div v-else-if="!credentialOptions.length" class="text-xs text-slate-400">（无可用资格）</div>
                                 <div v-else class="grid gap-2 md:grid-cols-2">
                                   <label v-for="definition in credentialOptions" :key="credentialId(definition)" class="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-600">
-                                    <input type="checkbox" class="h-4 w-4" :value="credentialId(definition)" :checked="(Array.isArray(selectedUnitItem.unit?.exemption_quals) ? selectedUnitItem.unit?.exemption_quals : []).includes(credentialId(definition))" :disabled="isStructureLocked()" @change="toggleExemptionQual(selectedUnitItem?.unit, credentialId(definition), eventChecked($event))" />
+                                    <input type="checkbox" class="h-4 w-4 shrink-0 accent-accent-600" :value="credentialId(definition)" :checked="(Array.isArray(selectedUnitItem.unit?.exemption_quals) ? selectedUnitItem.unit?.exemption_quals : []).includes(credentialId(definition))" :disabled="isStructureLocked()" @change="toggleExemptionQual(selectedUnitItem?.unit, credentialId(definition), eventChecked($event))" />
                                     <span>{{ credentialOptionLabel(definition) }}</span>
                                   </label>
                                 </div>

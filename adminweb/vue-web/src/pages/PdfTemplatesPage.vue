@@ -1,5 +1,5 @@
-﻿<script setup lang="ts">
-import { Loader2, Plus, RefreshCw, Save, X } from "lucide-vue-next"
+<script setup lang="ts">
+import { FileText, Loader2, Plus, RefreshCw, Save, X } from "lucide-vue-next"
 import { computed, onMounted, ref } from "vue"
 import { toast } from "vue-sonner"
 import ReadonlyField from "@/components/ReadonlyField.vue"
@@ -201,152 +201,217 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="mx-auto flex min-h-screen w-full max-w-[1480px] flex-col gap-5 px-4 py-5 md:gap-6 md:px-8 md:py-8">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div class="min-w-0">
-        <h1 class="text-3xl font-black tracking-tight md:text-4xl">{{ copy.title }}</h1>
-        <p class="mt-2 text-slate-600">{{ copy.subtitle }}</p>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <button class="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-bold shadow-sm" type="button" @click="load">
-          <RefreshCw class="h-4 w-4" :class="loading ? 'animate-spin' : ''" />
-          {{ copy.refresh }}
-        </button>
-        <button class="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white shadow-sm" type="button" @click="openCreate">
-          <Plus class="h-4 w-4" />
-          {{ copy.newTemplate }}
-        </button>
+  <main class="min-h-screen">
+    <!-- 粘性紧凑顶栏 -->
+    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div class="flex h-14 items-center gap-3 pl-14 pr-4 md:pl-6 md:pr-6">
+        <h1 class="shrink-0 text-lg font-semibold tracking-tight text-ink" :title="copy.subtitle">{{ copy.title }}</h1>
+        <p class="hidden min-w-0 truncate text-xs text-slate-400 lg:block">{{ copy.subtitle }}</p>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <button class="ui-btn ui-btn-secondary px-2.5 sm:px-3.5" type="button" @click="load">
+            <RefreshCw class="h-4 w-4" :class="loading ? 'animate-spin' : ''" />
+            <span class="hidden sm:inline">{{ copy.refresh }}</span>
+          </button>
+          <button class="ui-btn ui-btn-primary px-2.5 sm:px-3.5" type="button" @click="openCreate">
+            <Plus class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ copy.newTemplate }}</span>
+          </button>
+        </div>
       </div>
     </header>
 
-    <div class="grid gap-6">
-      <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 md:p-5">
-          <div class="min-w-0">
-            <h2 class="text-xl font-black">{{ copy.listTitle }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
+    <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
+      <!-- 模板列表 -->
+      <section class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
+            </div>
           </div>
         </div>
-        <div v-if="loading" class="px-4 py-10 text-center text-slate-500 md:p-12">
-          <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
+
+        <div v-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+          <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
           {{ copy.loading }}
         </div>
-        <div v-else-if="!templates.length" class="px-4 py-10 text-center text-slate-500 md:p-12">{{ copy.empty }}</div>
-        <div v-else>
-          <div class="hidden grid-cols-[minmax(0,1fr)_96px_150px_150px] gap-6 border-b border-slate-100 bg-slate-50 px-5 py-3 text-xs font-black uppercase tracking-wide text-slate-400 lg:grid">
-            <span>{{ copy.columns.template }}</span>
-            <span>{{ copy.columns.version }}</span>
-            <span>{{ copy.columns.createdAt }}</span>
-            <span class="text-center">{{ copy.columns.action }}</span>
+        <div v-else-if="!templates.length" class="ui-empty">
+          <div class="ui-empty-icon">
+            <FileText class="h-5 w-5" />
           </div>
-          <div
-            v-for="template in templates"
-            :key="templateUlid(template)"
-            class="grid w-full gap-3 border-b border-slate-100 px-4 py-4 text-left transition last:border-b-0 hover:bg-slate-50 md:px-5 lg:grid-cols-[minmax(0,1fr)_96px_150px_150px] lg:items-center lg:gap-6"
-            :class="templateUlid(selected) === templateUlid(template) ? 'bg-sky-50/70' : ''"
-          >
-            <div class="min-w-0">
-              <div class="break-words text-lg font-black text-slate-950 lg:truncate">{{ templateName(template) }}</div>
-              <div class="mt-1 line-clamp-1 text-sm text-slate-500">{{ template.description || copy.noDescription }}</div>
-              <div class="mt-1 break-all font-mono text-xs font-semibold text-slate-500 lg:truncate">ID: {{ templateUlid(template) || "-" }}</div>
-            </div>
-            <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700 lg:block lg:rounded-none lg:bg-transparent lg:p-0">
-              <span class="text-xs font-bold text-slate-400 lg:hidden">{{ copy.columns.version }}</span>
-              <span>v{{ template.version || 1 }}</span>
-            </div>
-            <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 text-sm font-bold text-slate-500 lg:block lg:rounded-none lg:bg-transparent lg:p-0">
-              <span class="text-xs font-bold text-slate-400 lg:hidden">{{ copy.columns.createdAt }}</span>
-              <span class="text-right">{{ formatDate(String(template.created_at || "")) }}</span>
-            </div>
-            <div class="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:justify-start lg:justify-center">
-              <button class="inline-flex items-center justify-center rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 transition hover:underline lg:border-0 lg:bg-transparent lg:px-0 lg:py-0" type="button" @click="openTemplateDetail(template)">
-                {{ copy.viewDetails }}
-              </button>
-              <button class="inline-flex items-center justify-center rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-600 transition hover:underline lg:border-0 lg:bg-transparent lg:px-0 lg:py-0" type="button" @click="openTemplateEditor(template)">
-                {{ copy.edit }}
-              </button>
-            </div>
-          </div>
+          <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
         </div>
-      </section>
-
-      <Teleport to="body">
-        <section v-if="dialogOpen" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/50 p-0 md:p-6">
-          <div class="flex h-full max-h-none w-full max-w-[1100px] flex-col overflow-hidden rounded-none bg-white shadow-2xl md:h-auto md:max-h-[88vh] md:rounded-3xl">
-            <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 md:p-5">
-              <div class="min-w-0">
-                <h2 class="text-xl font-black">
-                  {{ mode === "create" ? copy.newTemplate : mode === "edit" ? copy.editTitle : copy.detailTitle }}
-                </h2>
-                <p class="mt-1 break-all text-sm text-slate-500">{{ mode === "create" ? copy.createDescription : templateUlid(selected) }}</p>
-              </div>
-              <button class="rounded-full border border-slate-200 p-2 text-slate-500 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50" type="button" :aria-label="copy.close" :disabled="saving" @click="closeDialog">
-                <X class="h-5 w-5" />
-              </button>
-            </div>
-            <div class="relative min-h-0 flex-1 overflow-y-auto p-4 md:p-5">
-              <div v-if="detailLoading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/80 backdrop-blur-[2px]">
-                <div class="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 text-sm font-bold text-slate-600 shadow-xl">
-                  <Loader2 class="h-8 w-8 animate-spin text-blue-700" />
-                  {{ copy.loading }}
+        <template v-else>
+          <!-- 移动端卡片列表 -->
+          <div class="md:hidden">
+            <div class="divide-y divide-slate-100">
+              <article
+                v-for="template in templates"
+                :key="`m-${templateUlid(template)}`"
+                class="px-4 py-4"
+                :class="templateUlid(selected) === templateUlid(template) ? 'bg-accent-50/60' : ''"
+              >
+                <div class="min-w-0">
+                  <div class="break-words text-sm font-medium text-ink">{{ templateName(template) }}</div>
+                  <div class="mt-0.5 line-clamp-1 text-xs text-slate-500">{{ template.description || copy.noDescription }}</div>
+                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">ID: {{ templateUlid(template) || "-" }}</div>
                 </div>
-              </div>
-              <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                <form id="pdf-template-form" class="space-y-4" @submit.prevent="save">
-                  <ReadonlyField v-if="readonlyMode" :label="copy.fields.templateId" :value="form.template_id" />
-                  <label v-else-if="mode !== 'create'" class="grid gap-2 text-sm font-bold">
-                    {{ copy.fields.templateId }}
-                    <input v-model="form.template_id" disabled class="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-slate-600" />
-                  </label>
-                  <ReadonlyField v-if="readonlyMode" :label="copy.fields.name" :value="form.name" />
-                  <label v-else class="grid gap-2 text-sm font-bold">
-                    <span><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.name }}</span>
-                    <input v-model="form.name" class="rounded-xl border border-slate-200 px-4 py-3" maxlength="160" required />
-                  </label>
-                  <ReadonlyField v-if="readonlyMode" :label="copy.fields.description" :value="form.description" />
-                  <label v-else class="grid gap-2 text-sm font-bold">
-                    {{ copy.fields.description }}
-                    <input v-model="form.description" class="rounded-xl border border-slate-200 px-4 py-3" maxlength="500" />
-                  </label>
-                  <ReadonlyField v-if="readonlyMode" :label="copy.fields.htmlTemplate" :value="form.html_template" mono min-height="460px" max-height="460px" />
-                  <label v-else class="grid gap-2 text-sm font-bold">
-                    <span><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.htmlTemplate }}</span>
-                    <textarea v-model="form.html_template" class="min-h-80 rounded-xl border border-slate-200 p-4 font-mono text-sm leading-6 md:min-h-[460px]" required />
-                  </label>
-                </form>
+                <div class="mt-3 divide-y divide-slate-100 text-sm">
+                  <div class="flex items-start justify-between gap-3 py-2">
+                    <span class="ui-label shrink-0">{{ copy.columns.version }}</span>
+                    <span class="tnum text-right text-slate-700">v{{ template.version || 1 }}</span>
+                  </div>
+                  <div class="flex items-start justify-between gap-3 py-2">
+                    <span class="ui-label shrink-0">{{ copy.columns.createdAt }}</span>
+                    <span class="tnum text-right text-slate-700">{{ formatDate(String(template.created_at || "")) }}</span>
+                  </div>
+                </div>
+                <div class="mt-3 grid grid-cols-2 gap-2">
+                  <button class="ui-btn ui-btn-secondary" type="button" @click="openTemplateDetail(template)">
+                    {{ copy.viewDetails }}
+                  </button>
+                  <button class="ui-btn ui-btn-secondary" type="button" @click="openTemplateEditor(template)">
+                    {{ copy.edit }}
+                  </button>
+                </div>
+              </article>
+            </div>
+          </div>
 
-                <div class="space-y-4">
-                  <div v-if="mode === 'detail'" class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <h3 class="font-black">{{ copy.rawFields }}</h3>
-                    <p class="mt-1 text-sm text-slate-500">{{ copy.rawHint }}</p>
-                    <div class="mt-4 grid gap-3">
-                      <ReadonlyField
-                        v-for="(value, key) in selectedFields"
-                        :key="key"
-                        :label="fieldLabel(String(key))"
-                        :value="fieldValue(String(key), value)"
-                        :mono="Array.isArray(value) || (!!value && typeof value === 'object')"
-                        :max-height="Array.isArray(value) || (!!value && typeof value === 'object') ? '180px' : undefined"
-                      />
+          <!-- 桌面端表格 -->
+          <div class="hidden overflow-x-auto md:block">
+            <table class="w-full min-w-[880px] text-left text-sm">
+              <thead class="ui-table-head">
+                <tr>
+                  <th class="ui-th">{{ copy.columns.template }}</th>
+                  <th class="ui-th w-24 whitespace-nowrap">{{ copy.columns.version }}</th>
+                  <th class="ui-th w-40 whitespace-nowrap">{{ copy.columns.createdAt }}</th>
+                  <th class="ui-th w-44 whitespace-nowrap text-right">{{ copy.columns.action }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="template in templates"
+                  :key="templateUlid(template)"
+                  class="transition-colors duration-150 hover:bg-slate-50"
+                  :class="templateUlid(selected) === templateUlid(template) ? 'bg-accent-50/60' : ''"
+                >
+                  <td class="ui-td">
+                    <div class="break-words font-medium text-ink">{{ templateName(template) }}</div>
+                    <div class="mt-0.5 line-clamp-1 text-xs text-slate-500">{{ template.description || copy.noDescription }}</div>
+                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">ID: {{ templateUlid(template) || "-" }}</div>
+                  </td>
+                  <td class="ui-td tnum w-24 whitespace-nowrap text-slate-600">v{{ template.version || 1 }}</td>
+                  <td class="ui-td tnum w-40 whitespace-nowrap text-slate-600">{{ formatDate(String(template.created_at || "")) }}</td>
+                  <td class="ui-td w-44 whitespace-nowrap text-right">
+                    <div class="inline-flex items-center gap-1">
+                      <button class="ui-btn ui-btn-ghost h-8 px-2.5" type="button" @click="openTemplateDetail(template)">
+                        {{ copy.viewDetails }}
+                      </button>
+                      <button class="ui-btn ui-btn-ghost h-8 px-2.5" type="button" @click="openTemplateEditor(template)">
+                        {{ copy.edit }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+      </section>
+    </div>
+
+    <!-- 详情 / 编辑 / 新建弹窗 -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="dialogOpen" class="ui-modal-mask p-0 md:p-6">
+          <Transition name="pop" appear>
+            <section class="ui-modal-panel h-full max-h-none rounded-none md:h-auto md:max-h-[88vh] md:max-w-4xl md:rounded-xl" role="dialog" aria-modal="true">
+              <div class="ui-modal-head">
+                <div class="min-w-0">
+                  <h3 class="break-words text-[15px] font-semibold text-ink">
+                    {{ mode === "create" ? copy.newTemplate : mode === "edit" ? copy.editTitle : copy.detailTitle }}
+                  </h3>
+                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ mode === "create" ? copy.createDescription : templateUlid(selected) }}</p>
+                </div>
+                <button
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50"
+                  type="button"
+                  :aria-label="copy.close"
+                  :disabled="saving"
+                  @click="closeDialog"
+                >
+                  <X class="h-4 w-4" />
+                </button>
+              </div>
+
+              <div class="ui-modal-body relative">
+                <div v-if="detailLoading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/70 backdrop-blur-[2px]">
+                  <div class="flex items-center gap-2 rounded-lg bg-white px-4 py-3 text-sm text-slate-500 shadow-card ring-1 ring-slate-900/5">
+                    <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+                    {{ copy.loading }}
+                  </div>
+                </div>
+                <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                  <form id="pdf-template-form" class="space-y-4" @submit.prevent="save">
+                    <ReadonlyField v-if="readonlyMode" :label="copy.fields.templateId" :value="form.template_id" />
+                    <label v-else-if="mode !== 'create'" class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.templateId }}</span>
+                      <input v-model="form.template_id" disabled class="ui-input tnum" />
+                    </label>
+                    <ReadonlyField v-if="readonlyMode" :label="copy.fields.name" :value="form.name" />
+                    <label v-else class="grid gap-1.5">
+                      <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.name }}</span>
+                      <input v-model="form.name" class="ui-input" maxlength="160" required />
+                    </label>
+                    <ReadonlyField v-if="readonlyMode" :label="copy.fields.description" :value="form.description" />
+                    <label v-else class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.description }}</span>
+                      <input v-model="form.description" class="ui-input" maxlength="500" />
+                    </label>
+                    <ReadonlyField v-if="readonlyMode" :label="copy.fields.htmlTemplate" :value="form.html_template" mono min-height="460px" max-height="460px" />
+                    <label v-else class="grid gap-1.5">
+                      <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.htmlTemplate }}</span>
+                      <textarea v-model="form.html_template" class="ui-textarea min-h-80 font-mono leading-6 md:min-h-[460px]" required />
+                    </label>
+                  </form>
+
+                  <div class="space-y-4">
+                    <div v-if="mode === 'detail'" class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                      <h4 class="text-sm font-semibold text-ink">{{ copy.rawFields }}</h4>
+                      <p class="mt-0.5 text-xs text-slate-400">{{ copy.rawHint }}</p>
+                      <div class="mt-3 grid gap-3">
+                        <ReadonlyField
+                          v-for="(value, key) in selectedFields"
+                          :key="key"
+                          :label="fieldLabel(String(key))"
+                          :value="fieldValue(String(key), value)"
+                          :mono="Array.isArray(value) || (!!value && typeof value === 'object')"
+                          :max-height="Array.isArray(value) || (!!value && typeof value === 'object') ? '180px' : undefined"
+                        />
+                      </div>
+                    </div>
+                    <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                      <h4 class="text-sm font-semibold text-ink">{{ copy.preview }}</h4>
+                      <iframe class="mt-3 h-80 w-full rounded-lg bg-white ring-1 ring-slate-900/5 md:h-[520px]" sandbox="allow-same-origin" :srcdoc="previewHtml" />
                     </div>
                   </div>
-                  <div class="rounded-2xl border border-slate-200 bg-white p-4">
-                    <h3 class="font-black">{{ copy.preview }}</h3>
-                    <iframe class="mt-4 h-80 w-full rounded-xl border border-slate-200 bg-white md:h-[520px]" sandbox="allow-same-origin" :srcdoc="previewHtml" />
-                  </div>
                 </div>
               </div>
-            </div>
-            <div v-if="!readonlyMode" class="flex shrink-0 flex-col justify-end border-t border-slate-200 bg-white px-4 py-4 sm:flex-row md:px-5">
-              <button class="inline-flex h-10 w-full min-w-[180px] items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 font-bold text-white disabled:opacity-50 sm:w-auto" type="submit" form="pdf-template-form" :disabled="saving || detailLoading">
-                <Save class="h-4 w-4" />
-                {{ saving ? copy.saving : copy.saveTemplate }}
-              </button>
-            </div>
-          </div>
-        </section>
-      </Teleport>
-    </div>
-  </section>
-</template>
 
+              <div v-if="!readonlyMode" class="ui-modal-foot">
+                <button class="ui-btn ui-btn-secondary" type="button" :disabled="saving" @click="closeDialog">{{ copy.close }}</button>
+                <button class="ui-btn ui-btn-primary min-w-[140px]" type="submit" form="pdf-template-form" :disabled="saving || detailLoading">
+                  <Loader2 v-if="saving" class="h-4 w-4 animate-spin" />
+                  <Save v-else class="h-4 w-4" />
+                  {{ saving ? copy.saving : copy.saveTemplate }}
+                </button>
+              </div>
+            </section>
+          </Transition>
+        </div>
+      </Transition>
+    </Teleport>
+  </main>
+</template>

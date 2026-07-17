@@ -1702,7 +1702,7 @@ void loadList()
 
     <Teleport to="body">
       <Transition name="fade">
-        <div v-if="showDetailModal" class="ui-modal-mask">
+        <div v-if="showDetailModal" class="ui-modal-mask" @click.self="closeDetailModal">
           <Transition name="pop" appear>
             <div class="ui-modal-panel max-w-4xl" role="dialog" aria-modal="true">
               <div class="ui-modal-head">

@@ -578,7 +578,7 @@ onMounted(async () => {
             <h2 class="text-[15px] font-semibold text-ink">{{ copy.statsTitle }}</h2>
             <p class="mt-0.5 text-xs text-slate-400">{{ copy.statsDescription }}</p>
           </div>
-          <span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.statsBadge }}</span>
+          <span class="tnum rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.statsBadge }}</span>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-5">
           <div v-for="card in statsCards" :key="card.key" class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5" :title="card.key">
@@ -999,7 +999,7 @@ onMounted(async () => {
     <!-- 邮件详情弹窗 -->
     <Teleport to="body">
       <Transition name="fade">
-        <div v-if="mailDetailOpen && selectedMail" class="ui-modal-mask p-0 md:p-6">
+        <div v-if="mailDetailOpen && selectedMail" class="ui-modal-mask p-0 md:p-6" @click.self="closeMailDetail">
           <Transition name="pop" appear>
             <section class="ui-modal-panel h-full max-h-none w-full max-w-4xl rounded-none md:h-auto md:max-h-[88vh] md:rounded-xl" role="dialog" aria-modal="true">
               <div class="ui-modal-head">
