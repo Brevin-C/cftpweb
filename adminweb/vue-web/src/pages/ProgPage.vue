@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Eye, Loader2, RefreshCw, RotateCcw, Search, ShieldX, StepForward, X } from "lucide-vue-next"
+import { ArrowLeft, BookOpen, Eye, FileBadge, History, Inbox, Layers, Loader2, RefreshCw, RotateCcw, Search, ShieldX, StepForward, TriangleAlert, X } from "lucide-vue-next"
 import { computed, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
 import JsonPreview from "@/components/JsonPreview.vue"
@@ -204,6 +204,42 @@ function statusLabel(value: unknown, scope: "pipeline" | "stage" | "unit" = "pip
 
 function actionLabel(kind: ActionKind) {
   return copy.value.actions[kind]
+}
+
+// Graphite 徽章配色（仅返回配色三件套字符串，形状由 .ui-badge 提供）
+const badgeTones = {
+  success: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  waiting: "border-amber-200 bg-amber-50 text-amber-700",
+  danger: "border-red-200 bg-red-50 text-red-700",
+  neutral: "border-slate-200 bg-slate-50 text-slate-600",
+  info: "border-sky-200 bg-sky-50 text-sky-700",
+}
+
+function pipelineBadgeClass(value: unknown) {
+  const normalized = normalizedPipelineStatus(value)
+  if (normalized === "3" || normalized === "COMPLETED") return badgeTones.success
+  if (normalized === "2" || normalized === "WAIT_FINAL_ELIG" || normalized === "4" || normalized === "ISSUING_CERT") return badgeTones.waiting
+  if (normalized === "5" || normalized === "CANCELLED") return badgeTones.danger
+  if (normalized === "1" || normalized === "RUNNING") return badgeTones.info
+  return badgeTones.neutral
+}
+
+function stageBadgeClass(value: unknown) {
+  const normalized = String(value ?? "")
+  if (normalized === "3") return badgeTones.success
+  if (normalized === "2") return badgeTones.info
+  if (normalized === "1") return badgeTones.waiting
+  if (normalized === "4") return badgeTones.danger
+  return badgeTones.neutral
+}
+
+function unitBadgeClass(value: unknown) {
+  const normalized = String(value ?? "")
+  if (normalized === "6") return badgeTones.success
+  if (normalized === "3") return badgeTones.info
+  if (normalized === "2" || normalized === "4") return badgeTones.waiting
+  if (normalized === "5") return badgeTones.danger
+  return badgeTones.neutral
 }
 
 function entityStatusLabel(entityType: unknown, value: unknown) {
@@ -679,474 +715,585 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="mx-auto flex min-h-screen w-full max-w-[1580px] flex-col gap-5 px-4 py-5 md:gap-6 md:px-8 md:py-8">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-black tracking-tight md:text-4xl">{{ copy.title }}</h1>
-        <p class="mt-2 text-slate-600">{{ copy.subtitle }}</p>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <button v-if="selectedSummary" class="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-bold shadow-sm" type="button" @click="backToList">
-          <ArrowLeft class="h-4 w-4" />
-          {{ copy.backToList }}
-        </button>
-        <button class="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-bold shadow-sm" type="button" @click="reloadSelected">
-          <RefreshCw class="h-4 w-4" :class="loading || detailLoading ? 'animate-spin' : ''" />
-          {{ copy.refresh }}
-        </button>
+  <main class="min-h-screen">
+    <!-- 粘性紧凑顶栏 -->
+    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div class="flex h-14 items-center gap-3 pl-14 pr-4 md:pl-6 md:pr-6">
+        <h1 class="shrink-0 text-lg font-semibold tracking-tight text-ink" :title="copy.subtitle">{{ copy.title }}</h1>
+        <p class="hidden min-w-0 truncate text-xs text-slate-400 lg:block">{{ copy.subtitle }}</p>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <button v-if="selectedSummary" class="ui-btn ui-btn-secondary px-2.5 sm:px-3.5" type="button" @click="backToList">
+            <ArrowLeft class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ copy.backToList }}</span>
+          </button>
+          <button class="ui-btn ui-btn-primary px-2.5 sm:px-3.5" type="button" @click="reloadSelected">
+            <RefreshCw class="h-4 w-4" :class="loading || detailLoading ? 'animate-spin' : ''" />
+            <span class="hidden sm:inline">{{ copy.refresh }}</span>
+          </button>
+        </div>
       </div>
     </header>
 
-    <div class="grid gap-6">
-      <aside class="space-y-4">
-        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-          <div class="grid gap-4 lg:grid-cols-[1.5fr_1fr_auto]">
-            <label class="grid gap-2 text-sm font-bold">
-              {{ copy.filters.candidate }}
+    <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
+      <!-- 列表区块（含筛选） -->
+      <section class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
+            </div>
+          </div>
+          <div class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.5fr)_1fr_auto] md:items-end">
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.candidate }}</span>
               <div class="relative">
-                <input v-model="candidateFilter" class="h-11 w-full rounded-xl border border-slate-200 px-3 pr-10" :placeholder="copy.filters.candidatePlaceholder" />
+                <input v-model="candidateFilter" class="ui-input pr-9" :placeholder="copy.filters.candidatePlaceholder" />
                 <button
                   v-if="candidateFilter"
-                  class="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                  class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
                   type="button"
                   :aria-label="copy.filters.clearInput"
                   :title="copy.filters.clearInput"
                   @click="clearCandidateFilter"
                 >
-                  <X class="h-4 w-4" />
+                  <X class="h-3.5 w-3.5" />
                 </button>
               </div>
             </label>
-            <label class="grid gap-2 text-sm font-bold">
-              {{ copy.filters.status }}
-              <select v-model="statusFilter" class="h-11 rounded-xl border border-slate-200 px-3">
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.filters.status }}</span>
+              <select v-model="statusFilter" class="ui-input">
                 <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
               </select>
             </label>
-            <button class="mt-0 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-black text-white shadow-sm lg:mt-7" type="button" @click="searchPipelines">
+            <button class="ui-btn ui-btn-primary" type="button" @click="searchPipelines">
               <Search class="h-4 w-4" />
               {{ copy.filters.search }}
             </button>
           </div>
         </div>
 
-        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 md:px-5">
-            <div class="min-w-0">
-              <h2 class="text-xl font-black">{{ copy.listTitle }}</h2>
-              <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
-            </div>
-          
-            </div>
-          <div v-if="loading" class="px-4 py-10 text-center text-slate-500 md:px-6">
-            <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
-            {{ copy.loading }}
-          </div>
-          <template v-else-if="pipelines.length">
-            <div class="hidden grid-cols-[minmax(0,1fr)_150px_180px_110px] gap-4 border-b border-slate-100 bg-slate-50 px-5 py-3 text-xs font-black uppercase tracking-wide text-slate-500 md:grid">
-              <span>{{ copy.columns.pipeline }}</span>
-              <span class="text-center">{{ copy.columns.status }}</span>
-              <span class="text-right">{{ copy.columns.startedAt }}</span>
-              <span class="text-right">{{ copy.columns.action }}</span>
-            </div>
-            <button
-              v-for="pipeline in pipelines"
-              :key="pipelineUlid(pipeline)"
-              class="flex w-full flex-col gap-3 border-b border-slate-100 px-4 py-4 text-left transition last:border-b-0 hover:bg-slate-50 md:grid md:grid-cols-[minmax(0,1fr)_150px_180px_110px] md:gap-4 md:px-5"
-              :class="pipelineUlid(pipeline) === selectedPipelineUlid ? 'bg-sky-50' : ''"
-              type="button"
-              @click="openPipeline(pipeline)"
-            >
-              <div class="min-w-0">
-                <div class="break-words text-lg font-black md:truncate">{{ pipelineDisplayName(pipeline) }}</div>
-                <div class="mt-1 break-all text-sm text-slate-500">
-                  <div class="font-semibold text-slate-800">{{ copy.candidatePrefix }}{{ pipeline.candidate_name || "-" }}</div>
-                  <div class="font-mono text-xs text-slate-400">{{ pipeline.candidate_ulid || pipeline.candidate_id || "-" }}</div>
+        <!-- 加载态 -->
+        <div v-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+          <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+          {{ copy.loading }}
+        </div>
+
+        <!-- 空状态 -->
+        <div v-else-if="!pipelines.length" class="ui-empty">
+          <div class="ui-empty-icon"><Inbox class="h-5 w-5" /></div>
+          <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
+        </div>
+
+        <template v-else>
+          <!-- 移动端卡片列表 -->
+          <div class="md:hidden">
+            <div class="divide-y divide-slate-100">
+              <button
+                v-for="pipeline in pipelines"
+                :key="pipelineUlid(pipeline)"
+                class="w-full px-4 py-4 text-left transition-colors duration-150"
+                :class="pipelineUlid(pipeline) === selectedPipelineUlid ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
+                type="button"
+                @click="openPipeline(pipeline)"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="break-words text-sm font-medium text-ink">{{ pipelineDisplayName(pipeline) }}</div>
+                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ pipelineUlid(pipeline) || "-" }}</div>
+                  </div>
+                  <span class="ui-badge shrink-0" :class="pipelineBadgeClass(pipeline.status)">{{ statusLabel(pipeline.status) }}</span>
                 </div>
-                <div class="mt-3 grid gap-1 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                  <div class="break-all font-semibold">Pipeline: {{ pipelineUlid(pipeline) || "-" }}</div>
-                  <div class="break-all">{{ copy.currentStagePrefix }}{{ pipeline.current_stage_ulid || "-" }}</div>
+                <div class="mt-3 divide-y divide-slate-100 text-sm">
+                  <div class="flex items-start justify-between gap-3 py-2">
+                    <span class="ui-label shrink-0">{{ copy.summary.candidate }}</span>
+                    <span class="min-w-0 text-right">
+                      <span class="block break-words text-slate-700">{{ pipeline.candidate_name || "-" }}</span>
+                      <span class="tnum block break-all text-xs text-slate-400">{{ pipeline.candidate_ulid || pipeline.candidate_id || "-" }}</span>
+                    </span>
+                  </div>
+                  <div class="flex items-start justify-between gap-3 py-2">
+                    <span class="ui-label shrink-0">{{ copy.summary.currentStage }}</span>
+                    <span class="tnum break-all text-right text-xs text-slate-500">{{ pipeline.current_stage_ulid || "-" }}</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-3 py-2">
+                    <span class="ui-label shrink-0">{{ copy.columns.startedAt }}</span>
+                    <span class="tnum text-right text-slate-700">{{ formatDate(String(pipeline.started_at || pipeline.created_at || "")) }}</span>
+                  </div>
                 </div>
-              </div>
-              <span class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 md:block md:self-center md:justify-self-center md:rounded-none md:bg-transparent md:p-0">
-                <span class="text-xs font-black text-slate-400 md:hidden">{{ copy.columns.status }}</span>
-                <span class="inline-flex whitespace-nowrap rounded-full border px-3 py-1 text-xs font-black" :class="badgeClass(statusLabel(pipeline.status))">{{ statusLabel(pipeline.status) }}</span>
-              </span>
-              <span class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 md:block md:self-center md:justify-self-end md:rounded-none md:bg-transparent md:p-0">
-                <span class="text-xs font-black text-slate-400 md:hidden">{{ copy.columns.startedAt }}</span>
-                <span class="text-right text-sm font-semibold text-slate-500">{{ formatDate(String(pipeline.started_at || pipeline.created_at || "")) }}</span>
-              </span>
-              <span class="inline-flex w-full items-center justify-center rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 transition hover:underline md:w-auto md:self-center md:justify-self-end md:border-0 md:bg-transparent md:px-0 md:py-0">{{ copy.viewDetails }}</span>
-            </button>
-          </template>
-          <div v-else class="px-4 py-10 text-center text-slate-500 md:px-6">{{ copy.empty }}</div>
-          <div class="flex flex-col justify-end gap-3 border-t border-slate-200 px-4 py-4 sm:flex-row md:px-5">
-            <button class="rounded-xl border px-4 py-2 font-bold disabled:opacity-40" type="button" :disabled="!canPrev" @click="offset = Math.max(0, offset - pageSize)">{{ copy.prev }}</button>
-            <button class="rounded-xl border px-4 py-2 font-bold disabled:opacity-40" type="button" :disabled="!canNext" @click="offset += pageSize">{{ copy.next }}</button>
+                <div class="mt-2 flex items-center justify-end gap-1.5 text-sm font-medium text-accent-700">
+                  <Eye class="h-4 w-4" />
+                  {{ copy.viewDetails }}
+                </div>
+              </button>
+            </div>
           </div>
-        </section>
-      </aside>
+
+          <!-- 桌面端表格 -->
+          <div class="hidden overflow-x-auto md:block">
+            <table class="w-full min-w-[960px] text-left text-sm">
+              <thead class="ui-table-head">
+                <tr>
+                  <th class="ui-th">{{ copy.columns.pipeline }}</th>
+                  <th class="ui-th w-44 whitespace-nowrap">{{ copy.columns.status }}</th>
+                  <th class="ui-th w-40 whitespace-nowrap">{{ copy.columns.startedAt }}</th>
+                  <th class="ui-th w-36 whitespace-nowrap text-right">{{ copy.columns.action }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="pipeline in pipelines"
+                  :key="pipelineUlid(pipeline)"
+                  class="cursor-pointer transition-colors duration-150 hover:bg-slate-50"
+                  :class="pipelineUlid(pipeline) === selectedPipelineUlid ? 'bg-accent-50/60' : ''"
+                  @click="openPipeline(pipeline)"
+                >
+                  <td class="ui-td">
+                    <div class="font-medium text-ink">{{ pipelineDisplayName(pipeline) }}</div>
+                    <div class="mt-0.5 text-xs text-slate-600">{{ copy.candidatePrefix }}{{ pipeline.candidate_name || "-" }}</div>
+                    <div class="tnum break-all text-xs text-slate-400">{{ pipeline.candidate_ulid || pipeline.candidate_id || "-" }}</div>
+                    <div class="tnum mt-1 break-all text-xs text-slate-400">Pipeline: {{ pipelineUlid(pipeline) || "-" }}</div>
+                    <div class="tnum break-all text-xs text-slate-400">{{ copy.currentStagePrefix }}{{ pipeline.current_stage_ulid || "-" }}</div>
+                  </td>
+                  <td class="ui-td w-44 whitespace-nowrap">
+                    <span class="ui-badge" :class="pipelineBadgeClass(pipeline.status)">{{ statusLabel(pipeline.status) }}</span>
+                  </td>
+                  <td class="ui-td tnum w-40 whitespace-nowrap text-slate-600">{{ formatDate(String(pipeline.started_at || pipeline.created_at || "")) }}</td>
+                  <td class="ui-td w-36 whitespace-nowrap text-right">
+                    <button class="ui-btn ui-btn-ghost" type="button" @click.stop="openPipeline(pipeline)">
+                      <Eye class="h-4 w-4" />
+                      {{ copy.viewDetails }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
+        <!-- 分页条 -->
+        <div class="flex items-center justify-end gap-2 border-t border-slate-100 px-4 py-3 md:px-5">
+          <button class="ui-page-btn" type="button" :disabled="!canPrev" @click="offset = Math.max(0, offset - pageSize)">{{ copy.prev }}</button>
+          <button class="ui-page-btn" type="button" :disabled="!canNext" @click="offset += pageSize">{{ copy.next }}</button>
+        </div>
+      </section>
     </div>
 
-    <div v-if="selectedSummary" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/50 p-0 md:p-6">
-      <div class="flex h-full max-h-none w-full max-w-[1200px] flex-col overflow-hidden rounded-none bg-white shadow-2xl md:h-auto md:max-h-[88vh] md:rounded-3xl">
-        <div class="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-4 md:px-6">
-          <div class="min-w-0">
-            <h2 class="text-xl font-black md:text-2xl">{{ copy.detailTitle }}</h2>
-            <p class="mt-1 break-all text-sm text-slate-500">{{ selectedPipelineUlid }}</p>
-          </div>
-          <button class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:bg-slate-50 hover:text-slate-900" type="button" :aria-label="copy.close" @click="backToList">
-            <X class="h-5 w-5" />
-          </button>
-        </div>
-        <div class="min-h-0 flex-1 overflow-y-auto p-4 md:p-5">
-          <main class="min-w-0 space-y-6">
-        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-          <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-            <div class="min-w-0">
-              <h2 class="break-words text-xl font-black md:text-2xl">{{ pipelineDisplayName(selectedSummary) }}</h2>
-              <p class="mt-1 break-all text-sm text-slate-500">{{ selectedPipelineUlid }}</p>
-            </div>
-            <span class="rounded-full border px-3 py-1 text-xs font-black" :class="badgeClass(statusLabel(selectedStatus))">
-              {{ statusLabel(selectedStatus) }}
-            </span>
-          </div>
-          <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div class="text-xs font-black uppercase text-slate-400">{{ copy.summary.candidate }}</div>
-              <div class="mt-1 break-all text-sm font-bold">{{ selectedCandidateUlid || "-" }}</div>
-            </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div class="text-xs font-black uppercase text-slate-400">{{ copy.summary.pipelineCc }}</div>
-              <div class="mt-1 break-all text-sm font-bold">{{ selectedPipelineCcUlid || "-" }}</div>
-            </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div class="text-xs font-black uppercase text-slate-400">{{ copy.summary.currentStage }}</div>
-              <div class="mt-1 break-all text-sm font-bold">{{ selectedCurrentStageUlid || "-" }}</div>
-            </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div class="text-xs font-black uppercase text-slate-400">{{ copy.summary.count }}</div>
-              <div class="mt-1 text-sm font-bold">{{ copy.summary.countText(stages.length, totalUnits) }}</div>
-            </div>
-          </div>
-        </section>
-
-        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="border-b border-slate-200 p-4">
-              <h3 class="text-lg font-black">{{ copy.levelTitle }}</h3>
-              <p class="mt-1 text-sm text-slate-500">{{ copy.levelDescription }}</p>
-              <div class="mt-4 flex gap-2 overflow-x-auto pb-1">
-                <button
-                  v-for="tab in detailTabs"
-                  :key="tab.key"
-                  class="inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl border px-3 text-sm font-black transition md:gap-3 md:px-4"
-                  :class="activeTab === tab.key ? 'border-sky-200 bg-sky-50 text-slate-950' : 'border-slate-100 bg-white text-slate-700 hover:bg-slate-50'"
-                  type="button"
-                  @click="activeTab = tab.key"
-                >
-                    <span>{{ tab.title }}</span>
-                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-black text-slate-600">{{ tab.count }}</span>
-                </button>
+    <!-- 详情弹窗 -->
+    <Transition name="fade">
+      <div v-if="selectedSummary" class="ui-modal-mask">
+        <Transition name="pop" appear>
+          <div class="ui-modal-panel max-w-4xl" role="dialog" aria-modal="true">
+            <div class="ui-modal-head">
+              <div class="min-w-0">
+                <h3 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h3>
+                <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ selectedPipelineUlid }}</p>
               </div>
-
-              <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                <h4 class="font-black">{{ copy.manualActionsTitle }}</h4>
-                <p class="mt-1 text-xs text-slate-500">{{ copy.manualActionsDescription }}</p>
-                <div class="mt-3 flex flex-wrap gap-2">
-                  <button
-                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40 sm:w-auto"
-                    type="button"
-                    :disabled="!canTriggerNextStage"
-                    @click="openAction({ kind: 'trigger-next-stage', pipelineUlid: selectedPipelineUlid })"
-                  >
-                    <StepForward class="h-4 w-4" />
-                    {{ copy.actions["trigger-next-stage"] }}
-                  </button>
-                  <button
-                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40 sm:w-auto"
-                    type="button"
-                    :disabled="!canTerminatePipeline"
-                    @click="openAction({ kind: 'terminate-pipeline', pipelineUlid: selectedPipelineUlid })"
-                  >
-                    <ShieldX class="h-4 w-4" />
-                    {{ copy.actions["terminate-pipeline"] }}
-                  </button>
-                  <button
-                    v-if="canViewCertificate"
-                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl border bg-white px-4 py-2.5 text-sm font-bold disabled:opacity-40 sm:w-auto"
-                    type="button"
-                    :disabled="certificateLoading"
-                    @click="viewCertificate"
-                  >
-                    <Eye class="h-4 w-4" />
-                    {{ copy.viewCertificate }}
-                  </button>
+              <button
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                type="button"
+                :aria-label="copy.close"
+                @click="backToList"
+              >
+                <X class="h-4 w-4" />
+              </button>
+            </div>
+            <div class="ui-modal-body space-y-5">
+              <!-- 概要 -->
+              <section>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <h4 class="break-words text-[15px] font-semibold text-ink">{{ pipelineDisplayName(selectedSummary) }}</h4>
+                    <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ selectedPipelineUlid }}</p>
+                  </div>
+                  <span class="ui-badge shrink-0" :class="pipelineBadgeClass(selectedStatus)">{{ statusLabel(selectedStatus) }}</span>
                 </div>
-              </div>
-            </div>
-
-            <section class="max-h-none min-w-0 overflow-y-auto md:max-h-[60vh]">
-              <div v-if="detailLoading" class="px-4 py-10 text-center text-slate-500 md:px-6">
-                <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
-                {{ copy.loadingDetails }}
-              </div>
-
-              <div v-else-if="activeTab === 'overview'" class="space-y-4 p-4 md:p-5">
-                <div class="grid gap-3 md:grid-cols-2">
-                  <div v-for="entry in detailEntries('overview', detailPipelineRecord)" :key="entry.key" class="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                    <div class="text-xs font-black text-slate-400">{{ entry.label }}</div>
-                    <div class="mt-1 whitespace-pre-wrap break-all text-sm font-bold">{{ entry.value }}</div>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                    <div class="ui-label">{{ copy.summary.candidate }}</div>
+                    <div class="tnum mt-1 break-all text-sm text-slate-700">{{ selectedCandidateUlid || "-" }}</div>
+                  </div>
+                  <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                    <div class="ui-label">{{ copy.summary.pipelineCc }}</div>
+                    <div class="tnum mt-1 break-all text-sm text-slate-700">{{ selectedPipelineCcUlid || "-" }}</div>
+                  </div>
+                  <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                    <div class="ui-label">{{ copy.summary.currentStage }}</div>
+                    <div class="tnum mt-1 break-all text-sm text-slate-700">{{ selectedCurrentStageUlid || "-" }}</div>
+                  </div>
+                  <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                    <div class="ui-label">{{ copy.summary.count }}</div>
+                    <div class="tnum mt-1 text-sm text-slate-700">{{ copy.summary.countText(stages.length, totalUnits) }}</div>
                   </div>
                 </div>
-              </div>
+              </section>
 
-              <div v-else-if="activeTab === 'stages'" class="grid lg:grid-cols-[320px_minmax(0,1fr)]">
-                <div class="border-b border-slate-200 lg:border-b-0 lg:border-r">
-                  <div class="border-b border-slate-200 p-4">
-                    <div class="font-black">{{ copy.stageListTitle }}</div>
-                    <div class="text-xs text-slate-500">{{ copy.stageListDescription }}</div>
-                  </div>
-                  <button
-                    v-for="(stage, index) in stages"
-                    :key="stageUlid(stage) || index"
-                    class="w-full border-b border-slate-100 p-4 text-left hover:bg-sky-50"
-                    :class="selectedStageIndex === index ? 'bg-sky-50' : ''"
-                    type="button"
-                    @click="selectedStageIndex = index"
-                  >
-                    <div class="font-black">{{ stageName(stage) }}</div>
-                    <div class="mt-1 text-sm text-slate-500">{{ copy.courseUnitCount(courseUnits(stage).length) }}</div>
-                    <div class="mt-2 break-all text-xs text-slate-500">ID: {{ stageUlid(stage) || "-" }}</div>
-                    <span class="mt-3 inline-flex rounded-full border px-3 py-1 text-xs font-black" :class="badgeClass(statusLabel(stageStatus(stage), 'stage'))">
-                      {{ statusLabel(stageStatus(stage), "stage") }}
-                    </span>
-                  </button>
-                  <div v-if="!stages.length" class="px-6 py-10 text-center text-slate-500">{{ copy.noStages }}</div>
-                </div>
-                <div class="space-y-5 p-4 md:p-5">
-                  <template v-if="selectedStage">
-                    <div class="grid gap-3 md:grid-cols-2">
-                      <div v-for="entry in detailEntries('stage', stageRecord(selectedStage))" :key="entry.key" class="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                        <div class="text-xs font-black text-slate-400">{{ entry.label }}</div>
-                        <div class="mt-1 whitespace-pre-wrap break-all text-sm font-bold">{{ entry.value }}</div>
-                      </div>
-                    </div>
-                  </template>
-                  <div v-else class="p-12 text-center text-slate-500">{{ copy.selectStage }}</div>
-                </div>
-              </div>
-
-              <div v-else-if="activeTab === 'units'" class="grid lg:grid-cols-[360px_minmax(0,1fr)]">
-                <div class="border-b border-slate-200 lg:border-b-0 lg:border-r">
-                  <div class="border-b border-slate-200 p-4">
-                    <div class="font-black">{{ copy.unitListTitle }}</div>
-                    <div class="text-xs text-slate-500">{{ copy.unitListDescription }}</div>
-                  </div>
-                  <button
-                    v-for="item in units"
-                    :key="item.key"
-                    class="w-full border-b border-slate-100 p-4 text-left hover:bg-sky-50"
-                    :class="selectedUnitKey === item.key ? 'bg-sky-50' : ''"
-                    type="button"
-                    @click="selectedUnitKey = item.key"
-                  >
-                    <div class="font-black">{{ item.unit.course_unit_cc_ulid || item.unit.course_unit_ulid || copy.unitFallback(item.unitIndex + 1) }}</div>
-                    <div class="mt-1 text-sm text-slate-500">{{ copy.parentStagePrefix }}{{ stageName(item.stage) }}</div>
-                    <div class="mt-2 break-all text-xs text-slate-500">ID: {{ courseUnitUlid(item.unit) || "-" }}</div>
-                    <span class="mt-3 inline-flex rounded-full border px-3 py-1 text-xs font-black" :class="badgeClass(statusLabel(courseUnitStatus(item.unit), 'unit'))">
-                      {{ statusLabel(courseUnitStatus(item.unit), "unit") }}
-                    </span>
-                  </button>
-                  <div v-if="!units.length" class="px-6 py-10 text-center text-slate-500">{{ copy.noUnits }}</div>
-                </div>
-                <div class="space-y-5 p-4 md:p-5">
-                  <template v-if="selectedUnit">
-                    <div class="rounded-xl border border-sky-100 bg-sky-50 p-3">
-                      <div class="text-xs font-black uppercase text-sky-600">{{ copy.parentStage }}</div>
-                      <div class="mt-1 break-all text-sm font-bold">{{ stageName(selectedUnit.stage) }} · {{ stageUlid(selectedUnit.stage) || "-" }}</div>
-                    </div>
-                    <div class="grid gap-3 md:grid-cols-2">
-                      <div v-for="entry in detailEntries('unit', selectedUnit.unit)" :key="entry.key" class="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                        <div class="text-xs font-black text-slate-400">{{ entry.label }}</div>
-                        <div class="mt-1 whitespace-pre-wrap break-all text-sm font-bold">{{ entry.value }}</div>
-                      </div>
-                    </div>
-                    <div class="flex flex-wrap gap-3">
-                      <button
-                        class="w-full rounded-xl border bg-white px-4 py-2 text-sm font-bold disabled:opacity-40 sm:w-auto"
-                        type="button"
-                        :disabled="!courseUnitUlid(selectedUnit.unit)"
-                        @click="openAction({ kind: 'force-completed', pipelineUlid: selectedPipelineUlid, courseUnitUlid: courseUnitUlid(selectedUnit.unit) })"
-                      >
-                        {{ copy.forceCompleted }}
-                      </button>
-                      <button
-                        class="w-full rounded-xl border bg-white px-4 py-2 text-sm font-bold disabled:opacity-40 sm:w-auto"
-                        type="button"
-                        :disabled="!courseUnitUlid(selectedUnit.unit)"
-                        @click="openAction({ kind: 'force-signup-exam', pipelineUlid: selectedPipelineUlid, courseUnitUlid: courseUnitUlid(selectedUnit.unit) })"
-                      >
-                        {{ copy.resetExamSignup }}
-                      </button>
-                    </div>
-                  </template>
-                  <div v-else class="p-12 text-center text-slate-500">{{ copy.selectUnit }}</div>
-                </div>
-              </div>
-
-              <div v-else-if="activeTab === 'certificateTasks'" class="grid lg:grid-cols-[380px_minmax(0,1fr)]">
-                <div class="border-b border-slate-200 lg:border-b-0 lg:border-r">
-                  <div class="flex items-center justify-between gap-3 border-b border-slate-200 p-4">
-                    <div>
-                      <div class="font-black">{{ copy.certificateTasks.listTitle }}</div>
-                      <div class="text-xs text-slate-500">{{ copy.certificateTasks.listDescription }}</div>
-                    </div>
-                    <button class="rounded-xl border px-3 py-2 text-sm font-bold" type="button" @click="loadCertificateTasks">{{ copy.load }}</button>
-                  </div>
-                  <div v-if="certificateTasksLoading" class="p-10 text-center text-slate-500">
-                    <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
-                    {{ copy.loading }}
-                  </div>
-                  <button
-                    v-for="task in certificateTasks"
-                    v-else
-                    :key="certificateTaskUlid(task)"
-                    class="w-full border-b border-slate-100 px-5 py-4 text-left last:border-b-0 hover:bg-sky-50"
-                    :class="certificateTaskUlid(selectedCertificateTask) === certificateTaskUlid(task) ? 'bg-sky-50' : ''"
-                    type="button"
-                    @click="selectedCertificateTask = task; loadCertificateTaskDetail(certificateTaskUlid(task))"
-                  >
-                    <div class="font-black">{{ task.degree_no || certificateTaskUlid(task) || copy.certificateTasks.taskFallback }}</div>
-                    <div class="mt-1 break-all text-sm text-slate-500">{{ certificateTaskUlid(task) || "-" }}</div>
-                    <div class="mt-3 flex flex-wrap items-center gap-2">
-                      <span class="inline-flex rounded-full border px-3 py-1 text-xs font-black" :class="badgeClass(certificateTaskStatusLabel(task.status))">
-                        {{ certificateTaskStatusLabel(task.status) }}
-                      </span>
-                      <span class="text-xs text-slate-400">{{ formatDate(String(task.created_at || "")) }}</span>
-                    </div>
-                  </button>
-                  <div v-if="!certificateTasksLoading && !certificateTasks.length" class="p-10 text-center text-slate-500">{{ copy.certificateTasks.empty }}</div>
-                </div>
-                <div class="space-y-5 p-4 md:p-5">
-                  <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h4 class="text-lg font-black">{{ copy.certificateTasks.detailTitle }}</h4>
-                      <p class="mt-1 break-all text-sm text-slate-500">{{ certificateTaskUlid(selectedCertificateTask) || "-" }}</p>
-                    </div>
+              <!-- 层级 Tabs 与手动操作 -->
+              <section>
+                <h4 class="text-[15px] font-semibold text-ink">{{ copy.levelTitle }}</h4>
+                <p class="mt-0.5 text-xs text-slate-400">{{ copy.levelDescription }}</p>
+                <div class="mt-3 overflow-x-auto pb-1">
+                  <div class="ui-tabs" role="tablist">
                     <button
-                      class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40 sm:w-auto"
+                      v-for="tab in detailTabs"
+                      :key="tab.key"
+                      class="ui-tab shrink-0"
+                      :class="activeTab === tab.key ? 'ui-tab-active' : ''"
                       type="button"
-                      :disabled="!selectedCertificateTask || retryingCertificateTask === certificateTaskUlid(selectedCertificateTask)"
-                      @click="selectedCertificateTask && retryCertificateTask(selectedCertificateTask)"
+                      role="tab"
+                      :aria-selected="activeTab === tab.key"
+                      :title="tab.desc"
+                      @click="activeTab = tab.key"
                     >
-                      <Loader2 v-if="retryingCertificateTask === certificateTaskUlid(selectedCertificateTask)" class="h-4 w-4 animate-spin" />
-                      <RotateCcw v-else class="h-4 w-4" />
-                      {{ retryingCertificateTask === certificateTaskUlid(selectedCertificateTask) ? copy.certificateTasks.retrying : copy.certificateTasks.retry }}
+                      {{ tab.title }}
+                      <span class="tnum rounded bg-slate-200/70 px-1.5 text-[11px] text-slate-500">{{ tab.count }}</span>
                     </button>
                   </div>
-                  <div v-if="certificateTaskDetailLoading" class="p-10 text-center text-slate-500">
-                    <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
-                    {{ copy.loadingDetails }}
+                </div>
+
+                <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                  <h5 class="text-sm font-semibold text-ink">{{ copy.manualActionsTitle }}</h5>
+                  <p class="mt-0.5 text-xs text-slate-400">{{ copy.manualActionsDescription }}</p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <button
+                      class="ui-btn ui-btn-primary w-full sm:w-auto"
+                      type="button"
+                      :disabled="!canTriggerNextStage"
+                      @click="openAction({ kind: 'trigger-next-stage', pipelineUlid: selectedPipelineUlid })"
+                    >
+                      <StepForward class="h-4 w-4" />
+                      {{ copy.actions["trigger-next-stage"] }}
+                    </button>
+                    <button
+                      class="ui-btn ui-btn-danger w-full sm:w-auto"
+                      type="button"
+                      :disabled="!canTerminatePipeline"
+                      @click="openAction({ kind: 'terminate-pipeline', pipelineUlid: selectedPipelineUlid })"
+                    >
+                      <ShieldX class="h-4 w-4" />
+                      {{ copy.actions["terminate-pipeline"] }}
+                    </button>
+                    <button
+                      v-if="canViewCertificate"
+                      class="ui-btn ui-btn-secondary w-full sm:w-auto"
+                      type="button"
+                      :disabled="certificateLoading"
+                      @click="viewCertificate"
+                    >
+                      <Loader2 v-if="certificateLoading" class="h-4 w-4 animate-spin" />
+                      <Eye v-else class="h-4 w-4" />
+                      {{ copy.viewCertificate }}
+                    </button>
                   </div>
-                  <template v-else-if="selectedCertificateTask">
-                    <div class="grid gap-4 md:grid-cols-2">
-                      <div v-for="entry in certificateTaskEntries(asRecord((certificateTaskDetail || {}).summary || selectedCertificateTask))" :key="entry.key" class="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                        <div class="text-xs font-black text-slate-400">{{ entry.label }}</div>
-                        <div class="mt-2 whitespace-pre-wrap break-all text-sm font-bold">{{ entry.value }}</div>
+                </div>
+              </section>
+
+              <!-- Tab 内容 -->
+              <section class="overflow-hidden rounded-lg ring-1 ring-slate-900/5">
+                <div v-if="detailLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+                  <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+                  {{ copy.loadingDetails }}
+                </div>
+
+                <!-- 总览 -->
+                <div v-else-if="activeTab === 'overview'" class="p-4 md:p-5">
+                  <div class="grid gap-3 md:grid-cols-2">
+                    <div v-for="entry in detailEntries('overview', detailPipelineRecord)" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                      <div class="ui-label">{{ entry.label }}</div>
+                      <div class="tnum mt-1 whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 阶段 -->
+                <div v-else-if="activeTab === 'stages'" class="grid lg:grid-cols-[300px_minmax(0,1fr)]">
+                  <div class="min-w-0 border-b border-slate-100 lg:border-b-0 lg:border-r">
+                    <div class="border-b border-slate-100 px-4 py-3">
+                      <div class="text-sm font-semibold text-ink">{{ copy.stageListTitle }}</div>
+                      <div class="mt-0.5 text-xs text-slate-400">{{ copy.stageListDescription }}</div>
+                    </div>
+                    <button
+                      v-for="(stage, index) in stages"
+                      :key="stageUlid(stage) || index"
+                      class="w-full border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 last:border-b-0"
+                      :class="selectedStageIndex === index ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
+                      type="button"
+                      @click="selectedStageIndex = index"
+                    >
+                      <div class="text-sm font-medium text-ink">{{ stageName(stage) }}</div>
+                      <div class="mt-0.5 text-xs text-slate-500">{{ copy.courseUnitCount(courseUnits(stage).length) }}</div>
+                      <div class="tnum mt-1 break-all text-xs text-slate-400">ID: {{ stageUlid(stage) || "-" }}</div>
+                      <span class="ui-badge mt-2" :class="stageBadgeClass(stageStatus(stage))">{{ statusLabel(stageStatus(stage), "stage") }}</span>
+                    </button>
+                    <div v-if="!stages.length" class="ui-empty">
+                      <div class="ui-empty-icon"><Layers class="h-5 w-5" /></div>
+                      <p class="text-sm font-medium text-slate-600">{{ copy.noStages }}</p>
+                    </div>
+                  </div>
+                  <div class="min-w-0 p-4 md:p-5">
+                    <div v-if="selectedStage" class="grid gap-3 md:grid-cols-2">
+                      <div v-for="entry in detailEntries('stage', stageRecord(selectedStage))" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                        <div class="ui-label">{{ entry.label }}</div>
+                        <div class="tnum mt-1 whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
                       </div>
                     </div>
-                    <div v-if="certificateTaskDetail?.error_message" class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">
-                      <div class="text-xs font-black uppercase text-red-400">{{ copy.certificateTasks.errorMessage }}</div>
-                      <div class="mt-2 whitespace-pre-wrap break-words">{{ certificateTaskDetail.error_message }}</div>
+                    <div v-else class="ui-empty">
+                      <div class="ui-empty-icon"><Layers class="h-5 w-5" /></div>
+                      <p class="text-sm font-medium text-slate-600">{{ copy.selectStage }}</p>
                     </div>
-                    <div v-if="certificateTaskDetail?.template_params" class="rounded-2xl border border-slate-200">
-                      <div class="border-b border-slate-100 px-4 py-3 text-sm font-black">{{ copy.certificateTasks.templateParams }}</div>
-                      <pre class="max-h-[260px] overflow-auto rounded-b-2xl bg-slate-950 p-5 text-xs leading-6 text-slate-100">{{ certificateTaskDetail.template_params }}</pre>
-                    </div>
-                    <JsonPreview
-                      :title="copy.certificateTasks.detailTitle"
-                      :value="certificateTaskDetail || selectedCertificateTask || {}"
-                      :copy-label="copy.copyJson"
-                      :copied-label="copy.copiedJson"
-                      :copied-message="copy.toasts.jsonCopied"
-                      :copy-error-message="copy.toasts.jsonCopyFailed"
-                      max-height="360px"
-                    />
-                  </template>
-                  <div v-else class="p-12 text-center text-slate-500">{{ copy.certificateTasks.selectTask }}</div>
+                  </div>
                 </div>
-              </div>
 
-              <div v-else-if="activeTab === 'logs'" class="grid lg:grid-cols-[380px_minmax(0,1fr)]">
-                <div class="border-b border-slate-200 lg:border-b-0 lg:border-r">
-                  <div class="flex items-center justify-between gap-3 border-b border-slate-200 p-4">
-                    <div>
-                      <div class="font-black">{{ copy.logListTitle }}</div>
-                      <div class="text-xs text-slate-500">{{ copy.logListDescription }}</div>
+                <!-- 课程单元 -->
+                <div v-else-if="activeTab === 'units'" class="grid lg:grid-cols-[320px_minmax(0,1fr)]">
+                  <div class="min-w-0 border-b border-slate-100 lg:border-b-0 lg:border-r">
+                    <div class="border-b border-slate-100 px-4 py-3">
+                      <div class="text-sm font-semibold text-ink">{{ copy.unitListTitle }}</div>
+                      <div class="mt-0.5 text-xs text-slate-400">{{ copy.unitListDescription }}</div>
                     </div>
-                    <button class="rounded-xl border px-3 py-2 text-sm font-bold" type="button" @click="loadLogs()">{{ copy.load }}</button>
+                    <button
+                      v-for="item in units"
+                      :key="item.key"
+                      class="w-full border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 last:border-b-0"
+                      :class="selectedUnitKey === item.key ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
+                      type="button"
+                      @click="selectedUnitKey = item.key"
+                    >
+                      <div class="tnum break-all text-sm font-medium text-ink">{{ item.unit.course_unit_cc_ulid || item.unit.course_unit_ulid || copy.unitFallback(item.unitIndex + 1) }}</div>
+                      <div class="mt-0.5 text-xs text-slate-500">{{ copy.parentStagePrefix }}{{ stageName(item.stage) }}</div>
+                      <div class="tnum mt-1 break-all text-xs text-slate-400">ID: {{ courseUnitUlid(item.unit) || "-" }}</div>
+                      <span class="ui-badge mt-2" :class="unitBadgeClass(courseUnitStatus(item.unit))">{{ statusLabel(courseUnitStatus(item.unit), "unit") }}</span>
+                    </button>
+                    <div v-if="!units.length" class="ui-empty">
+                      <div class="ui-empty-icon"><BookOpen class="h-5 w-5" /></div>
+                      <p class="text-sm font-medium text-slate-600">{{ copy.noUnits }}</p>
+                    </div>
                   </div>
-                  <div v-if="logsLoading" class="p-10 text-center text-slate-500">
-                    <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
-                    {{ copy.loading }}
-                  </div>
-                  <button
-                    v-for="log in logs"
-                    v-else
-                    :key="String(log.transition_ulid)"
-                    class="w-full border-b border-slate-100 px-5 py-4 text-left last:border-b-0 hover:bg-sky-50"
-                    :class="selectedLog === log ? 'bg-sky-50' : ''"
-                    type="button"
-                    @click="selectedLog = log; loadLogDetail(String(log.transition_ulid || ''))"
-                  >
-                    <div class="font-black">{{ entityStatusLabel(log.entity_type, log.from_status) }} -> {{ entityStatusLabel(log.entity_type, log.to_status) }}</div>
-                    <div class="mt-1 text-sm text-slate-500">{{ entityTypeLabel(log.entity_type) }} · {{ log.entity_ulid || "-" }}</div>
-                    <div class="mt-1 text-xs text-slate-400">{{ formatDate(String(log.created_at || "")) }}</div>
-                  </button>
-                  <div v-if="!logsLoading && !logs.length" class="p-10 text-center text-slate-500">{{ copy.noLogs }}</div>
-                  <div class="flex flex-col items-stretch justify-between gap-3 border-t border-slate-200 px-4 py-4 sm:flex-row sm:items-center md:px-5">
-                    <span class="text-sm font-bold text-slate-500">{{ Math.floor(logOffset / logPageSize) + 1 }} / {{ Math.max(1, Math.ceil(logsTotal / logPageSize)) }}</span>
-                    <div class="flex flex-col gap-3 sm:flex-row">
-                    <button class="rounded-xl border px-4 py-2 font-bold disabled:opacity-40" type="button" :disabled="!canPrevLogs" @click="loadLogs(selectedPipelineUlid, Math.max(0, logOffset - logPageSize))">{{ copy.prev }}</button>
-                    <button class="rounded-xl border px-4 py-2 font-bold disabled:opacity-40" type="button" :disabled="!canNextLogs" @click="loadLogs(selectedPipelineUlid, logOffset + logPageSize)">{{ copy.next }}</button>
+                  <div class="min-w-0 space-y-4 p-4 md:p-5">
+                    <template v-if="selectedUnit">
+                      <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                        <div class="ui-label">{{ copy.parentStage }}</div>
+                        <div class="tnum mt-1 break-all text-sm text-slate-700">{{ stageName(selectedUnit.stage) }} · {{ stageUlid(selectedUnit.stage) || "-" }}</div>
+                      </div>
+                      <div class="grid gap-3 md:grid-cols-2">
+                        <div v-for="entry in detailEntries('unit', selectedUnit.unit)" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                          <div class="ui-label">{{ entry.label }}</div>
+                          <div class="tnum mt-1 whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                        </div>
+                      </div>
+                      <div class="flex flex-wrap gap-2">
+                        <button
+                          class="ui-btn ui-btn-secondary w-full sm:w-auto"
+                          type="button"
+                          :disabled="!courseUnitUlid(selectedUnit.unit)"
+                          @click="openAction({ kind: 'force-completed', pipelineUlid: selectedPipelineUlid, courseUnitUlid: courseUnitUlid(selectedUnit.unit) })"
+                        >
+                          {{ copy.forceCompleted }}
+                        </button>
+                        <button
+                          class="ui-btn ui-btn-secondary w-full sm:w-auto"
+                          type="button"
+                          :disabled="!courseUnitUlid(selectedUnit.unit)"
+                          @click="openAction({ kind: 'force-signup-exam', pipelineUlid: selectedPipelineUlid, courseUnitUlid: courseUnitUlid(selectedUnit.unit) })"
+                        >
+                          {{ copy.resetExamSignup }}
+                        </button>
+                      </div>
+                    </template>
+                    <div v-else class="ui-empty">
+                      <div class="ui-empty-icon"><BookOpen class="h-5 w-5" /></div>
+                      <p class="text-sm font-medium text-slate-600">{{ copy.selectUnit }}</p>
                     </div>
                   </div>
                 </div>
-                <div class="space-y-5 p-4 md:p-5">
-                  <h4 class="text-lg font-black">{{ copy.logDetailTitle }}</h4>
-                  <div v-if="logDetailLoading" class="p-10 text-center text-slate-500">
-                    <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
-                    {{ copy.loadingDetails }}
+
+                <!-- 证书任务 -->
+                <div v-else-if="activeTab === 'certificateTasks'" class="grid lg:grid-cols-[340px_minmax(0,1fr)]">
+                  <div class="min-w-0 border-b border-slate-100 lg:border-b-0 lg:border-r">
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                      <div class="min-w-0">
+                        <div class="text-sm font-semibold text-ink">{{ copy.certificateTasks.listTitle }}</div>
+                        <div class="mt-0.5 text-xs text-slate-400">{{ copy.certificateTasks.listDescription }}</div>
+                      </div>
+                      <button class="ui-btn ui-btn-secondary shrink-0" type="button" @click="loadCertificateTasks">{{ copy.load }}</button>
+                    </div>
+                    <div v-if="certificateTasksLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+                      <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+                      {{ copy.loading }}
+                    </div>
+                    <template v-else>
+                      <button
+                        v-for="task in certificateTasks"
+                        :key="certificateTaskUlid(task)"
+                        class="w-full border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 last:border-b-0"
+                        :class="certificateTaskUlid(selectedCertificateTask) === certificateTaskUlid(task) ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
+                        type="button"
+                        @click="selectedCertificateTask = task; loadCertificateTaskDetail(certificateTaskUlid(task))"
+                      >
+                        <div class="tnum break-all text-sm font-medium text-ink">{{ task.degree_no || certificateTaskUlid(task) || copy.certificateTasks.taskFallback }}</div>
+                        <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ certificateTaskUlid(task) || "-" }}</div>
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                          <span class="ui-badge" :class="badgeClass(task.status)">{{ certificateTaskStatusLabel(task.status) }}</span>
+                          <span class="tnum text-xs text-slate-400">{{ formatDate(String(task.created_at || "")) }}</span>
+                        </div>
+                      </button>
+                      <div v-if="!certificateTasks.length" class="ui-empty">
+                        <div class="ui-empty-icon"><FileBadge class="h-5 w-5" /></div>
+                        <p class="text-sm font-medium text-slate-600">{{ copy.certificateTasks.empty }}</p>
+                      </div>
+                    </template>
                   </div>
-                  <template v-else>
-                    <div v-if="selectedLog" class="grid gap-4 md:grid-cols-2">
-                      <div v-for="entry in detailEntries('log', asRecord((logDetail || selectedLog).summary || selectedLog))" :key="entry.key" class="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                        <div class="text-xs font-black text-slate-400">{{ entry.label }}</div>
-                        <div class="mt-2 whitespace-pre-wrap break-all text-sm font-bold">{{ entry.value }}</div>
+                  <div class="min-w-0 space-y-4 p-4 md:p-5">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <h5 class="text-[15px] font-semibold text-ink">{{ copy.certificateTasks.detailTitle }}</h5>
+                        <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ certificateTaskUlid(selectedCertificateTask) || "-" }}</p>
+                      </div>
+                      <button
+                        class="ui-btn ui-btn-primary w-full sm:w-auto"
+                        type="button"
+                        :disabled="!selectedCertificateTask || retryingCertificateTask === certificateTaskUlid(selectedCertificateTask)"
+                        @click="selectedCertificateTask && retryCertificateTask(selectedCertificateTask)"
+                      >
+                        <Loader2 v-if="retryingCertificateTask === certificateTaskUlid(selectedCertificateTask)" class="h-4 w-4 animate-spin" />
+                        <RotateCcw v-else class="h-4 w-4" />
+                        {{ retryingCertificateTask === certificateTaskUlid(selectedCertificateTask) ? copy.certificateTasks.retrying : copy.certificateTasks.retry }}
+                      </button>
+                    </div>
+                    <div v-if="certificateTaskDetailLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+                      <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+                      {{ copy.loadingDetails }}
+                    </div>
+                    <template v-else-if="selectedCertificateTask">
+                      <div class="grid gap-3 md:grid-cols-2">
+                        <div v-for="entry in certificateTaskEntries(asRecord((certificateTaskDetail || {}).summary || selectedCertificateTask))" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                          <div class="ui-label">{{ entry.label }}</div>
+                          <div class="tnum mt-1 whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                        </div>
+                      </div>
+                      <div v-if="certificateTaskDetail?.error_message" class="rounded-lg bg-red-50 p-4 ring-1 ring-red-200">
+                        <div class="text-xs font-medium text-red-600">{{ copy.certificateTasks.errorMessage }}</div>
+                        <div class="mt-1.5 whitespace-pre-wrap break-words text-sm text-red-700">{{ certificateTaskDetail.error_message }}</div>
+                      </div>
+                      <div v-if="certificateTaskDetail?.template_params" class="overflow-hidden rounded-lg ring-1 ring-slate-900/5">
+                        <div class="border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-500">{{ copy.certificateTasks.templateParams }}</div>
+                        <pre class="dark-scroll tnum max-h-[260px] overflow-auto bg-sidebar p-4 font-mono text-xs leading-6 text-slate-200">{{ certificateTaskDetail.template_params }}</pre>
+                      </div>
+                      <JsonPreview
+                        :title="copy.certificateTasks.detailTitle"
+                        :value="certificateTaskDetail || selectedCertificateTask || {}"
+                        :copy-label="copy.copyJson"
+                        :copied-label="copy.copiedJson"
+                        :copied-message="copy.toasts.jsonCopied"
+                        :copy-error-message="copy.toasts.jsonCopyFailed"
+                        max-height="360px"
+                      />
+                    </template>
+                    <div v-else class="ui-empty">
+                      <div class="ui-empty-icon"><FileBadge class="h-5 w-5" /></div>
+                      <p class="text-sm font-medium text-slate-600">{{ copy.certificateTasks.selectTask }}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 状态日志 -->
+                <div v-else-if="activeTab === 'logs'" class="grid lg:grid-cols-[340px_minmax(0,1fr)]">
+                  <div class="flex min-w-0 flex-col border-b border-slate-100 lg:border-b-0 lg:border-r">
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                      <div class="min-w-0">
+                        <div class="text-sm font-semibold text-ink">{{ copy.logListTitle }}</div>
+                        <div class="mt-0.5 text-xs text-slate-400">{{ copy.logListDescription }}</div>
+                      </div>
+                      <button class="ui-btn ui-btn-secondary shrink-0" type="button" @click="loadLogs()">{{ copy.load }}</button>
+                    </div>
+                    <div v-if="logsLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+                      <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+                      {{ copy.loading }}
+                    </div>
+                    <template v-else>
+                      <button
+                        v-for="log in logs"
+                        :key="String(log.transition_ulid)"
+                        class="w-full border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 last:border-b-0"
+                        :class="selectedLog === log ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
+                        type="button"
+                        @click="selectedLog = log; loadLogDetail(String(log.transition_ulid || ''))"
+                      >
+                        <div class="text-sm font-medium text-ink">{{ entityStatusLabel(log.entity_type, log.from_status) }} -> {{ entityStatusLabel(log.entity_type, log.to_status) }}</div>
+                        <div class="tnum mt-0.5 break-all text-xs text-slate-500">{{ entityTypeLabel(log.entity_type) }} · {{ log.entity_ulid || "-" }}</div>
+                        <div class="tnum mt-1 text-xs text-slate-400">{{ formatDate(String(log.created_at || "")) }}</div>
+                      </button>
+                      <div v-if="!logs.length" class="ui-empty">
+                        <div class="ui-empty-icon"><History class="h-5 w-5" /></div>
+                        <p class="text-sm font-medium text-slate-600">{{ copy.noLogs }}</p>
+                      </div>
+                    </template>
+                    <div class="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
+                      <span class="tnum text-xs text-slate-400">{{ Math.floor(logOffset / logPageSize) + 1 }} / {{ Math.max(1, Math.ceil(logsTotal / logPageSize)) }}</span>
+                      <div class="flex items-center gap-2">
+                        <button class="ui-page-btn" type="button" :disabled="!canPrevLogs" @click="loadLogs(selectedPipelineUlid, Math.max(0, logOffset - logPageSize))">{{ copy.prev }}</button>
+                        <button class="ui-page-btn" type="button" :disabled="!canNextLogs" @click="loadLogs(selectedPipelineUlid, logOffset + logPageSize)">{{ copy.next }}</button>
                       </div>
                     </div>
-                  </template>
+                  </div>
+                  <div class="min-w-0 space-y-4 p-4 md:p-5">
+                    <h5 class="text-[15px] font-semibold text-ink">{{ copy.logDetailTitle }}</h5>
+                    <div v-if="logDetailLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+                      <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+                      {{ copy.loadingDetails }}
+                    </div>
+                    <div v-else-if="selectedLog" class="grid gap-3 md:grid-cols-2">
+                      <div v-for="entry in detailEntries('log', asRecord((logDetail || selectedLog).summary || selectedLog))" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                        <div class="ui-label">{{ entry.label }}</div>
+                        <div class="tnum mt-1 whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </section>
-        </section>
-          </main>
-        </div>
+              </section>
+            </div>
+          </div>
+        </Transition>
       </div>
-    </div>
+    </Transition>
 
-    <div v-if="pendingAction" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 md:p-6">
-      <div class="w-full max-w-lg rounded-2xl bg-white p-4 shadow-2xl md:rounded-3xl md:p-6">
-        <h2 class="text-xl font-black md:text-2xl">{{ copy.confirmTitle }}</h2>
-        <p class="mt-2 text-sm text-slate-600">{{ copy.confirmDescription(actionLabel(pendingAction.kind)) }}</p>
-        <textarea v-model="actionReason" class="mt-5 min-h-28 w-full rounded-xl border border-slate-200 p-4" :placeholder="copy.reasonPlaceholder" />
-        <div class="mt-5 flex flex-col items-stretch justify-end gap-3 sm:flex-row sm:items-center">
-          <button class="inline-flex h-11 min-w-[96px] items-center justify-center rounded-xl border px-5 text-sm font-bold disabled:opacity-50" type="button" :disabled="actionLoading" @click="pendingAction = null">{{ copy.cancel }}</button>
-          <button class="inline-flex h-11 min-w-[112px] items-center justify-center rounded-xl bg-blue-700 px-5 text-sm font-bold text-white disabled:opacity-50" type="button" :disabled="actionLoading" @click="submitAction">
-            {{ actionLoading ? copy.submitting : copy.confirmSubmit }}
-          </button>
-        </div>
+    <!-- 操作确认框 -->
+    <Transition name="fade">
+      <div v-if="pendingAction" class="ui-modal-mask">
+        <Transition name="pop" appear>
+          <div class="ui-modal-panel max-w-md" role="dialog" aria-modal="true">
+            <div class="ui-modal-head">
+              <h3 class="text-[15px] font-semibold text-ink">{{ copy.confirmTitle }}</h3>
+              <button
+                class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50"
+                type="button"
+                :aria-label="copy.close"
+                :disabled="actionLoading"
+                @click="pendingAction = null"
+              >
+                <X class="h-4 w-4" />
+              </button>
+            </div>
+            <div class="ui-modal-body">
+              <div class="flex items-start gap-3">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                  <TriangleAlert class="h-5 w-5" />
+                </div>
+                <p class="min-w-0 pt-1 text-sm text-slate-600">{{ copy.confirmDescription(actionLabel(pendingAction.kind)) }}</p>
+              </div>
+              <textarea v-model="actionReason" class="ui-textarea mt-4 min-h-28" :placeholder="copy.reasonPlaceholder" />
+            </div>
+            <div class="ui-modal-foot">
+              <button class="ui-btn ui-btn-secondary" type="button" :disabled="actionLoading" @click="pendingAction = null">{{ copy.cancel }}</button>
+              <button class="ui-btn ui-btn-danger" type="button" :disabled="actionLoading" @click="submitAction">
+                <Loader2 v-if="actionLoading" class="h-4 w-4 animate-spin" />
+                {{ actionLoading ? copy.submitting : copy.confirmSubmit }}
+              </button>
+            </div>
+          </div>
+        </Transition>
       </div>
-    </div>
-  </section>
+    </Transition>
+  </main>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, RefreshCw, X } from "lucide-vue-next"
+import { Inbox, Loader2, RefreshCw, X } from "lucide-vue-next"
 import { computed, onMounted, ref } from "vue"
 import { toast } from "vue-sonner"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
@@ -102,7 +102,7 @@ async function load(targetPage = page.value) {
 
     }
 
-    
+
 
     if (cursor) params.set("cursor", cursor)
 
@@ -141,135 +141,213 @@ onMounted(() => load(1))
 </script>
 
 <template>
-  <section class="mx-auto flex min-h-screen w-full max-w-[1480px] flex-col gap-5 px-4 py-5 md:gap-6 md:px-8 md:py-8">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-black tracking-tight md:text-4xl">{{ copy.title }}</h1>
-        <p class="mt-2 text-slate-600">{{ copy.subtitle }}</p>
+  <main class="min-h-screen">
+    <!-- 粘性紧凑顶栏 -->
+    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div class="flex h-14 items-center gap-3 pl-14 pr-4 md:pl-6 md:pr-6">
+        <h1 class="shrink-0 text-lg font-semibold tracking-tight text-ink" :title="copy.subtitle">{{ copy.title }}</h1>
+        <p class="hidden min-w-0 truncate text-xs text-slate-400 lg:block">{{ copy.subtitle }}</p>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <button class="ui-btn ui-btn-primary px-2.5 sm:px-3.5" type="button" :disabled="loading" @click="load(page)">
+            <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
+            <RefreshCw v-else class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ copy.refresh }}</span>
+          </button>
+        </div>
       </div>
-      <button class="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-bold shadow-sm" type="button" @click="load(page)">
-        <RefreshCw class="h-4 w-4" :class="loading ? 'animate-spin' : ''" />
-        {{ copy.refresh }}
-      </button>
     </header>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:rounded-3xl">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 md:p-5">
-        <div class="min-w-0">
-          <h2 class="text-xl font-black">{{ copy.listTitle }}</h2>
-          <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
-        </div>
-        <span class="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-sm font-black text-slate-600">{{ copy.totalText(total) }}</span>
-      </div>
-      <div class="hidden grid-cols-[minmax(0,1fr)_120px_240px_180px_112px] gap-5 border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-black text-slate-500 md:grid">
-        <span>{{ copy.columns.invoice }}</span>
-        <span class="text-right">{{ copy.columns.amount }}</span>
-        <span class="text-center">{{ copy.columns.status }}</span>
-        <span class="text-right">{{ copy.columns.createdAt }}</span>
-        <span class="text-right">{{ copy.columns.action }}</span>
-      </div>
-      <div v-if="loading" class="p-8 text-center text-slate-500 md:p-12">
-        <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
-        {{ copy.loading }}
-      </div>
-      <div v-else-if="invoices.length" class="divide-y divide-slate-100">
-        <div
-          v-for="invoice in invoices"
-          :key="invoiceId(invoice)"
-          class="flex cursor-pointer flex-col gap-3 px-4 py-4 transition hover:bg-sky-50 md:grid md:grid-cols-[minmax(0,1fr)_120px_240px_180px_112px] md:items-center md:gap-5 md:px-5"
-          :class="invoiceId(selected) === invoiceId(invoice) ? 'bg-sky-50' : ''"
-          role="button"
-          tabindex="0"
-          @click="openInvoice(invoice)"
-          @keydown.enter.prevent="openInvoice(invoice)"
-          @keydown.space.prevent="openInvoice(invoice)"
-        >
-          <div class="min-w-0">
-            <div class="break-all font-black text-slate-950 md:truncate">{{ invoiceId(invoice) || "-" }}</div>
-            <div class="mt-1 break-all text-sm text-slate-500">{{ copy.orderPrefix }}{{ orderId(invoice) }}</div>
-          </div>
-          <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 md:block md:rounded-none md:bg-transparent md:p-0">
-            <span class="text-xs font-black text-slate-400 md:hidden">{{ copy.columns.amount }}</span>
-            <span class="text-right text-sm font-black">{{ amountText(invoice) }}</span>
-          </div>
-          <div class="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 md:justify-center md:rounded-none md:bg-transparent md:p-0">
-            <span class="text-xs font-black text-slate-400 md:hidden">{{ copy.columns.status }}</span>
-            <span class="inline-flex max-w-full truncate rounded-full border px-3 py-1 text-xs font-black" :class="badgeClass(normalizedInvoiceStatus(invoice.status))">{{ invoiceStatusLabel(invoice.status) }}</span>
-          </div>
-          <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 md:block md:rounded-none md:bg-transparent md:p-0">
-            <span class="text-xs font-black text-slate-400 md:hidden">{{ copy.columns.createdAt }}</span>
-            <span class="text-right text-sm font-semibold text-slate-500">{{ formatDate(String(invoice.created_at || "")) }}</span>
-          </div>
-          <div class="text-right">
-            <button
-              class="inline-flex w-full items-center justify-center rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 transition hover:underline md:w-auto md:border-0 md:bg-transparent md:px-0 md:py-0"
-              type="button"
-              @click.stop="openInvoice(invoice)"
-            >
-              {{ copy.viewDetails }}
-            </button>
-          </div>
-        </div>
-      </div>
-      <div v-else class="p-8 text-center text-slate-500 md:p-12">{{ copy.empty }}</div>
-      <div class="flex flex-col items-stretch justify-between gap-3 border-t border-slate-200 p-4 sm:flex-row sm:items-center md:p-5">
-        <span class="text-center text-sm font-bold text-slate-500 sm:text-left">{{ copy.pageText(page) }}</span>
-        <div class="flex flex-col gap-3 sm:flex-row">
-          <button class="rounded-xl border px-4 py-2 font-bold disabled:opacity-40" type="button" :disabled="!canPrev" @click="load(page - 1)">{{ copy.prev }}</button>
-          <button class="rounded-xl border px-4 py-2 font-bold disabled:opacity-40" type="button" :disabled="!canNext" @click="load(page + 1)">{{ copy.next }}</button>
-        </div>
-      </div>
-    </section>
-
-    <Teleport to="body">
-      <div v-if="detailOpen && selected" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/50 p-0 md:p-6">
-        <section class="flex h-full max-h-none w-full max-w-[1120px] flex-col overflow-hidden rounded-none bg-white shadow-2xl md:h-auto md:max-h-[88vh] md:rounded-3xl">
-          <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 md:px-6 md:py-5">
+    <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
+      <section class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
-              <h2 class="text-xl font-black text-slate-950 md:text-2xl">{{ copy.detailTitle }}</h2>
-              <p class="mt-1 break-all text-sm text-slate-500">{{ invoiceId(selected) || "-" }}</p>
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
             </div>
-            <button
-              class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900"
-              type="button"
-              :aria-label="copy.close"
-              @click="closeDetail"
+            <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
+          </div>
+        </div>
+
+        <!-- 移动端卡片列表 -->
+        <div class="md:hidden">
+          <div v-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+            <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+            {{ copy.loading }}
+          </div>
+          <div v-else-if="invoices.length === 0" class="ui-empty">
+            <div class="ui-empty-icon">
+              <Inbox class="h-5 w-5" />
+            </div>
+            <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
+          </div>
+          <div v-else class="divide-y divide-slate-100">
+            <article
+              v-for="invoice in invoices"
+              :key="invoiceId(invoice)"
+              class="cursor-pointer px-4 py-4 transition-colors duration-150"
+              :class="invoiceId(selected) === invoiceId(invoice) ? 'bg-accent-50/60' : ''"
+              role="button"
+              tabindex="0"
+              @click="openInvoice(invoice)"
+              @keydown.enter.prevent="openInvoice(invoice)"
+              @keydown.space.prevent="openInvoice(invoice)"
             >
-              <X class="h-5 w-5" />
-            </button>
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="tnum break-all text-sm font-medium text-ink">{{ invoiceId(invoice) || "-" }}</div>
+                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.orderPrefix }}{{ orderId(invoice) }}</div>
+                </div>
+                <span class="ui-badge shrink-0" :class="badgeClass(normalizedInvoiceStatus(invoice.status))">{{ invoiceStatusLabel(invoice.status) }}</span>
+              </div>
+              <div class="mt-3 divide-y divide-slate-100 text-sm">
+                <div class="flex items-start justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.columns.amount }}</span>
+                  <span class="tnum text-right font-medium text-ink">{{ amountText(invoice) }}</span>
+                </div>
+                <div class="flex items-start justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.columns.createdAt }}</span>
+                  <span class="tnum text-right text-slate-700">{{ formatDate(String(invoice.created_at || "")) }}</span>
+                </div>
+              </div>
+              <button class="ui-btn ui-btn-secondary mt-3 w-full" type="button" @click.stop="openInvoice(invoice)">
+                {{ copy.viewDetails }}
+              </button>
+            </article>
           </div>
-          <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-5">
-            <div class="grid gap-4 md:grid-cols-3">
-              <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <div class="text-xs font-black uppercase text-slate-400">{{ copy.labels.order }}</div>
-                <div class="mt-2 break-all text-sm font-bold">{{ orderId(selected) }}</div>
+        </div>
+
+        <!-- 桌面端表格 -->
+        <div class="hidden overflow-x-auto md:block">
+          <table class="w-full min-w-[960px] text-left text-sm">
+            <thead class="ui-table-head">
+              <tr>
+                <th class="ui-th">{{ copy.columns.invoice }}</th>
+                <th class="ui-th tnum w-32 whitespace-nowrap text-right">{{ copy.columns.amount }}</th>
+                <th class="ui-th w-44 whitespace-nowrap">{{ copy.columns.status }}</th>
+                <th class="ui-th w-40 whitespace-nowrap">{{ copy.columns.createdAt }}</th>
+                <th class="ui-th w-28 whitespace-nowrap text-right">{{ copy.columns.action }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-if="loading">
+                <td colspan="5" class="px-4 py-12 text-center text-sm text-slate-400">
+                  <Loader2 class="mr-2 inline h-4 w-4 animate-spin text-accent-500" />
+                  {{ copy.loading }}
+                </td>
+              </tr>
+              <tr v-else-if="invoices.length === 0">
+                <td colspan="5">
+                  <div class="ui-empty">
+                    <div class="ui-empty-icon">
+                      <Inbox class="h-5 w-5" />
+                    </div>
+                    <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
+                  </div>
+                </td>
+              </tr>
+              <template v-else>
+                <tr
+                  v-for="invoice in invoices"
+                  :key="invoiceId(invoice)"
+                  class="cursor-pointer transition-colors duration-150 hover:bg-slate-50"
+                  :class="invoiceId(selected) === invoiceId(invoice) ? 'bg-accent-50/60' : ''"
+                  role="button"
+                  tabindex="0"
+                  @click="openInvoice(invoice)"
+                  @keydown.enter.prevent="openInvoice(invoice)"
+                  @keydown.space.prevent="openInvoice(invoice)"
+                >
+                  <td class="ui-td">
+                    <div class="tnum break-all font-medium text-ink">{{ invoiceId(invoice) || "-" }}</div>
+                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.orderPrefix }}{{ orderId(invoice) }}</div>
+                  </td>
+                  <td class="ui-td tnum whitespace-nowrap text-right font-medium text-ink">{{ amountText(invoice) }}</td>
+                  <td class="ui-td whitespace-nowrap">
+                    <span class="ui-badge" :class="badgeClass(normalizedInvoiceStatus(invoice.status))">{{ invoiceStatusLabel(invoice.status) }}</span>
+                  </td>
+                  <td class="ui-td tnum whitespace-nowrap text-slate-600">{{ formatDate(String(invoice.created_at || "")) }}</td>
+                  <td class="ui-td whitespace-nowrap text-right">
+                    <button class="ui-btn ui-btn-ghost" type="button" @click.stop="openInvoice(invoice)">
+                      {{ copy.viewDetails }}
+                    </button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 分页条 -->
+        <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:justify-end md:px-5">
+          <span class="tnum text-xs text-slate-400">{{ copy.pageText(page) }}</span>
+          <div class="flex items-center gap-2">
+            <button class="ui-page-btn" type="button" :disabled="loading || !canPrev" @click="load(page - 1)">{{ copy.prev }}</button>
+            <button class="ui-page-btn" type="button" :disabled="loading || !canNext" @click="load(page + 1)">{{ copy.next }}</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 发票详情弹窗 -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="detailOpen && selected" class="ui-modal-mask" @click.self="closeDetail">
+          <Transition name="pop" appear>
+            <div class="ui-modal-panel max-w-4xl" role="dialog" aria-modal="true">
+              <div class="ui-modal-head">
+                <div class="min-w-0">
+                  <h3 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h3>
+                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ invoiceId(selected) || "-" }}</p>
+                </div>
+                <button
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  type="button"
+                  :aria-label="copy.close"
+                  @click="closeDetail"
+                >
+                  <X class="h-4 w-4" />
+                </button>
               </div>
-              <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <div class="text-xs font-black uppercase text-slate-400">{{ copy.labels.amount }}</div>
-                <div class="mt-2 text-sm font-bold">{{ amountText(selected) }}</div>
-              </div>
-              <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <div class="text-xs font-black uppercase text-slate-400">{{ copy.labels.status }}</div>
-                <div class="mt-2">
-                  <span class="inline-flex rounded-full border px-3 py-1 text-xs font-black" :class="badgeClass(normalizedInvoiceStatus(selected.status))">{{ invoiceStatusLabel(selected.status) }}</span>
+              <div class="ui-modal-body">
+                <div class="grid gap-3 md:grid-cols-3">
+                  <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                    <div class="ui-label">{{ copy.labels.order }}</div>
+                    <div class="tnum mt-1.5 break-all text-sm text-slate-700">{{ orderId(selected) }}</div>
+                  </div>
+                  <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                    <div class="ui-label">{{ copy.labels.amount }}</div>
+                    <div class="tnum mt-1.5 text-[15px] font-semibold tracking-tight text-accent-700">{{ amountText(selected) }}</div>
+                  </div>
+                  <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                    <div class="ui-label">{{ copy.labels.status }}</div>
+                    <div class="mt-1.5">
+                      <span class="ui-badge" :class="badgeClass(normalizedInvoiceStatus(selected.status))">{{ invoiceStatusLabel(selected.status) }}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="mt-4 grid gap-3 md:grid-cols-2">
+                  <div
+                    v-for="field in selectedFields"
+                    :key="field.key"
+                    class="grid content-start gap-1.5"
+                    :class="isStructuredValue(field.value) ? 'md:col-span-2' : ''"
+                  >
+                    <span class="ui-label">{{ field.label }}</span>
+                    <pre
+                      v-if="isStructuredValue(field.value)"
+                      class="dark-scroll max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-sidebar px-4 py-3 font-mono text-xs leading-5 text-slate-300"
+                    >{{ jsonText(field.value) }}</pre>
+                    <div v-else class="tnum break-words rounded-lg bg-slate-50 px-3 py-2.5 text-sm leading-5 text-slate-700 ring-1 ring-slate-900/5">
+                      {{ detailFieldText(field.displayValue) }}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
-            <div class="grid gap-4 md:grid-cols-2">
-              <div v-for="field in selectedFields" :key="field.key" class="grid gap-2 text-sm font-bold" :class="isStructuredValue(field.value) ? 'md:col-span-2' : ''">
-                <span class="text-xs font-black uppercase text-slate-400">{{ field.label }}</span>
-                <pre
-                  v-if="isStructuredValue(field.value)"
-                  class="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-xs leading-5 text-slate-700"
-                >{{ jsonText(field.value) }}</pre>
-                <div v-else class="min-h-11 break-words rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold leading-5 text-slate-700">
-                  {{ detailFieldText(field.displayValue) }}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
+          </Transition>
+        </div>
+      </Transition>
     </Teleport>
-  </section>
+  </main>
 </template>

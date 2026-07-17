@@ -96,11 +96,11 @@ const filteredUsers = computed(() => {
 })
 
 const summaryCards = computed(() => [
-  { label: copy.value.summary.totalUsers, value: userStats.value.total, tone: "text-slate-950", icon: Users },
-  { label: copy.value.summary.activeUsers, value: userStats.value.active, tone: "text-emerald-600", icon: UserCheck },
-  { label: copy.value.summary.admins, value: userStats.value.admins, tone: "text-blue-600", icon: Shield },
-  { label: copy.value.summary.students, value: data.value?.candidate_total ?? 0, tone: "text-blue-700", icon: Users },
-  { label: copy.value.summary.members, value: userStats.value.members, tone: "text-cyan-600", icon: Users },
+  { label: copy.value.summary.totalUsers, value: userStats.value.total, tone: "text-ink", icon: Users },
+  { label: copy.value.summary.activeUsers, value: userStats.value.active, tone: "text-accent-700", icon: UserCheck },
+  { label: copy.value.summary.admins, value: userStats.value.admins, tone: "text-ink", icon: Shield },
+  { label: copy.value.summary.students, value: data.value?.candidate_total ?? 0, tone: "text-ink", icon: Users },
+  { label: copy.value.summary.members, value: userStats.value.members, tone: "text-ink", icon: Users },
 ])
 
 function stageLabel(stageId: string) {
@@ -109,9 +109,9 @@ function stageLabel(stageId: string) {
 
 function roleBadgeClass(role: string) {
   const normalized = role.toLowerCase()
-  if (normalized.includes("admin")) return "bg-blue-100 text-blue-700"
-  if (normalized.includes("student")) return "bg-emerald-100 text-emerald-700"
-  return "bg-slate-100 text-slate-600"
+  if (normalized.includes("admin")) return "border-sky-200 bg-sky-50 text-sky-700"
+  if (normalized.includes("student")) return "border-emerald-200 bg-emerald-50 text-emerald-700"
+  return "border-slate-200 bg-slate-50 text-slate-600"
 }
 
 function roleLabel(role: string) {
@@ -124,9 +124,9 @@ function roleLabel(role: string) {
 
 function userStatusClass(status: string) {
   const normalized = status.toLowerCase()
-  if (normalized === "active") return "bg-blue-100 text-blue-700"
-  if (normalized === "inactive") return "bg-amber-100 text-amber-700"
-  return "bg-slate-100 text-slate-600"
+  if (normalized === "active") return "border-emerald-200 bg-emerald-50 text-emerald-700"
+  if (normalized === "inactive") return "border-amber-200 bg-amber-50 text-amber-700"
+  return "border-slate-200 bg-slate-50 text-slate-600"
 }
 
 function userStatusLabel(status: string) {
@@ -186,260 +186,291 @@ watch([keyword, roleFilter, statusFilter], () => {
 </script>
 
 <template>
-  <main class="mx-auto max-w-[1600px] px-4 py-5 md:px-6 md:py-8">
-    <header class="mb-5 flex flex-wrap items-start justify-between gap-4 md:mb-6 md:items-center">
-      <div class="min-w-0">
-        <div class="mb-2 text-xs font-black uppercase tracking-wide text-slate-400">{{ copy.eyebrow }}</div>
-        <h1 class="text-3xl font-black tracking-tight text-slate-950 md:text-4xl">{{ copy.title }}</h1>
-        <p class="mt-2 text-sm text-slate-500">{{ copy.subtitle }}</p>
-      </div>
-      <div class="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap">
-        <RouterLink to="/audit/logs" class="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold shadow-sm hover:border-slate-400">
-          <Activity class="h-4 w-4" />
-          {{ copy.auditLogs }}
-        </RouterLink>
-        <RouterLink to="/mails" class="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold shadow-sm hover:border-slate-400">
-          <Mail class="h-4 w-4" />
-          {{ copy.emailActivity }}
-        </RouterLink>
-        <button
-          class="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 font-bold shadow-sm transition hover:border-slate-500 disabled:opacity-50 sm:col-span-1"
-          type="button"
-          :disabled="loading"
-          @click="loadDashboard(userPage)"
-        >
-          <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
-          <RefreshCw v-else class="h-4 w-4" />
-          {{ copy.refresh }}
-        </button>
+  <main class="min-h-screen">
+    <!-- 粘性紧凑顶栏 -->
+    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div class="flex h-14 items-center gap-3 pl-14 pr-4 md:pl-6 md:pr-6">
+        <h1 class="shrink-0 text-lg font-semibold tracking-tight text-ink" :title="copy.subtitle">{{ copy.title }}</h1>
+        <p class="hidden min-w-0 truncate text-xs text-slate-400 lg:block">{{ copy.subtitle }}</p>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <RouterLink to="/audit/logs" class="ui-btn ui-btn-secondary px-2.5 sm:px-3.5">
+            <Activity class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ copy.auditLogs }}</span>
+          </RouterLink>
+          <RouterLink to="/mails" class="ui-btn ui-btn-secondary px-2.5 sm:px-3.5">
+            <Mail class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ copy.emailActivity }}</span>
+          </RouterLink>
+          <button
+            class="ui-btn ui-btn-primary"
+            type="button"
+            :disabled="loading"
+            @click="loadDashboard(userPage)"
+          >
+            <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
+            <RefreshCw v-else class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ copy.refresh }}</span>
+          </button>
+        </div>
       </div>
     </header>
 
-    <section class="mb-5 rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm md:px-5">
-      <div class="mb-2 flex items-center justify-between text-sm font-black text-slate-700">
-        <span>{{ copy.profileCompletion }}</span>
-        <span class="text-blue-700">{{ profileCompletion }}%</span>
-      </div>
-      <div class="h-2 overflow-hidden rounded-full bg-slate-100">
-        <div class="h-full rounded-full bg-blue-700 transition-all" :style="{ width: `${profileCompletion}%` }" />
-      </div>
-    </section>
-
-    <section class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-5">
-      <article v-for="card in summaryCards" :key="card.label" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-        <div class="flex items-center justify-between">
-          <p class="text-sm font-bold text-slate-600">{{ card.label }}</p>
-          <component :is="card.icon" class="h-5 w-5 text-slate-300" />
+    <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
+      <!-- 资料完善度 -->
+      <section class="ui-card mb-4 px-4 py-4 md:px-5">
+        <div class="mb-2.5 flex items-center justify-between text-sm">
+          <span class="font-medium text-slate-600">{{ copy.profileCompletion }}</span>
+          <span class="tnum font-semibold text-accent-700">{{ profileCompletion }}%</span>
         </div>
-        <p class="mt-4 text-3xl font-black md:mt-5 md:text-4xl" :class="card.tone">{{ card.value }}</p>
-      </article>
-    </section>
+        <div class="h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <div class="h-full rounded-full bg-accent-500 transition-all duration-300" :style="{ width: `${profileCompletion}%` }" />
+        </div>
+      </section>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div class="border-b border-slate-100 px-4 py-4 md:px-6 md:py-5">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-          <div class="min-w-0">
-            <h2 class="text-xl font-black text-slate-950">{{ copy.userManagement }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ copy.userManagementHint }}</p>
+      <!-- 统计卡 -->
+      <section class="mb-4 grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5">
+        <article v-for="card in summaryCards" :key="card.label" class="ui-card p-4 transition-shadow duration-150 hover:shadow-card-hover md:p-5">
+          <div class="flex items-center justify-between gap-3">
+            <p class="truncate text-[13px] font-medium text-slate-500">{{ card.label }}</p>
+            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600">
+              <component :is="card.icon" class="h-4.5 w-4.5" />
+            </div>
           </div>
-          <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">{{ copy.userPageText(userPage, userTotal) }}</span>
-        </div>
-        <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,2fr)_1fr_1fr]">
-          <label class="grid gap-2 text-sm font-bold">
-            {{ copy.table.user }}
-            <div class="relative">
-              <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input v-model="keyword" class="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-10" :placeholder="copy.filters.searchPlaceholder" />
-              <button
-                v-if="keyword"
-                class="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                type="button"
-                :aria-label="copy.filters.clearInput"
-                :title="copy.filters.clearInput"
-                @click="clearUserKeyword"
-              >
-                <X class="h-4 w-4" />
-              </button>
-            </div>
-          </label>
-          <label class="grid gap-2 text-sm font-bold">
-            {{ copy.table.role }}
-            <select v-model="roleFilter" class="h-11 rounded-xl border border-slate-200 bg-white px-3">
-              <option v-for="option in roleOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-            </select>
-          </label>
-          <label class="grid gap-2 text-sm font-bold">
-            {{ copy.table.status }}
-            <select v-model="statusFilter" class="h-11 rounded-xl border border-slate-200 bg-white px-3">
-              <option value="all">{{ copy.filters.allStatus }}</option>
-              <option value="active">{{ copy.filters.active }}</option>
-              <option value="inactive">{{ copy.filters.inactive }}</option>
-              <option value="deleted">{{ copy.filters.deleted }}</option>
-            </select>
-          </label>
-        </div>
-      </div>
+          <p class="tnum mt-3 text-[28px] font-semibold tracking-tight" :class="card.tone">{{ card.value }}</p>
+        </article>
+      </section>
 
-      <div class="md:hidden">
-        <div v-if="loading" class="px-4 py-10 text-center text-slate-400">
-          <Loader2 class="mr-2 inline h-5 w-5 animate-spin" />
-          {{ copy.loading }}
-        </div>
-        <div v-else-if="filteredUsers.length === 0" class="px-4 py-10 text-center text-slate-400">{{ copy.noUsers }}</div>
-        <div v-else class="divide-y divide-slate-100">
-          <article v-for="user in filteredUsers" :key="user.id" class="px-4 py-4">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <div class="break-words font-bold text-slate-950">{{ user.name || "-" }}</div>
-                <div class="mt-1 break-all text-xs text-slate-500">{{ user.candidate_ulid || "-" }}</div>
-              </div>
-              <span class="inline-flex shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" :class="userStatusClass(user.status)">{{ userStatusLabel(user.status) }}</span>
+      <!-- 用户管理 -->
+      <section class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.userManagement }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ copy.userManagementHint }}</p>
             </div>
-            <div class="mt-3 grid gap-2 text-sm">
-              <div class="flex items-start justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2">
-                <span class="text-xs font-black text-slate-400">{{ copy.table.email }}</span>
-                <span class="break-all text-right text-slate-700">{{ user.email || "-" }}</span>
+            <span class="tnum rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.userPageText(userPage, userTotal) }}</span>
+          </div>
+          <div class="mt-4 grid gap-3 lg:grid-cols-[minmax(0,2fr)_1fr_1fr]">
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.table.user }}</span>
+              <div class="relative">
+                <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input v-model="keyword" class="ui-input pl-9 pr-9" :placeholder="copy.filters.searchPlaceholder" />
+                <button
+                  v-if="keyword"
+                  class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
+                  type="button"
+                  :aria-label="copy.filters.clearInput"
+                  :title="copy.filters.clearInput"
+                  @click="clearUserKeyword"
+                >
+                  <X class="h-3.5 w-3.5" />
+                </button>
               </div>
-              <div class="flex items-start justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2">
-                <span class="text-xs font-black text-slate-400">{{ copy.table.location }}</span>
-                <span class="break-words text-right text-slate-700">{{ user.location || "-" }}</span>
-              </div>
-              <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2">
-                <span class="text-xs font-black text-slate-400">{{ copy.table.role }}</span>
-                <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" :class="roleBadgeClass(user.role_label)">{{ roleLabel(user.role_label) }}</span>
-              </div>
-              <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2">
-                <span class="text-xs font-black text-slate-400">{{ copy.table.emailVerified }}</span>
-                <span :class="['inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold', user.email_verified ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700']">
-                  {{ user.email_verified ? copy.verified : copy.unverified }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2">
-                <span class="text-xs font-black text-slate-400">{{ copy.table.created }}</span>
-                <span class="text-right text-slate-700">{{ formatDate(user.created_at) }}</span>
-              </div>
-            </div>
-          </article>
+            </label>
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.table.role }}</span>
+              <select v-model="roleFilter" class="ui-input">
+                <option v-for="option in roleOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.table.status }}</span>
+              <select v-model="statusFilter" class="ui-input">
+                <option value="all">{{ copy.filters.allStatus }}</option>
+                <option value="active">{{ copy.filters.active }}</option>
+                <option value="inactive">{{ copy.filters.inactive }}</option>
+                <option value="deleted">{{ copy.filters.deleted }}</option>
+              </select>
+            </label>
+          </div>
         </div>
-      </div>
 
-      <div class="hidden overflow-x-auto md:block">
-        <table class="w-full min-w-[1120px] text-left text-sm">
-          <thead class="border-b border-slate-100 bg-slate-50 text-xs font-black uppercase tracking-wide text-slate-500">
-            <tr>
-              <th class="px-6 py-4">{{ copy.table.user }}</th>
-              <th class="px-6 py-4">{{ copy.table.email }}</th>
-              <th class="px-6 py-4">{{ copy.table.location }}</th>
-              <th class="w-24 whitespace-nowrap px-6 py-4">{{ copy.table.role }}</th>
-              <th class="w-24 whitespace-nowrap px-6 py-4">{{ copy.table.status }}</th>
-              <th class="w-28 whitespace-nowrap px-6 py-4">{{ copy.table.emailVerified }}</th>
-              <th class="w-28 whitespace-nowrap px-6 py-4">{{ copy.table.created }}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-if="loading">
-              <td colspan="7" class="px-6 py-10 text-center text-slate-400">
-                <Loader2 class="mr-2 inline h-5 w-5 animate-spin" />
-                {{ copy.loading }}
-              </td>
-            </tr>
-            <tr v-else-if="filteredUsers.length === 0">
-              <td colspan="7" class="px-6 py-10 text-center text-slate-400">{{ copy.noUsers }}</td>
-            </tr>
-            <template v-else>
-              <tr v-for="user in filteredUsers" :key="user.id" class="transition hover:bg-sky-50/60">
-                <td class="px-6 py-4">
-                  <div class="font-bold text-slate-950">{{ user.name || "-" }}</div>
-                  <div class="text-xs text-slate-500">{{ user.candidate_ulid || "-" }}</div>
-                </td>
-                <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ user.email || "-" }}</td>
-                <td class="px-6 py-4 text-slate-700">{{ user.location || "-" }}</td>
-                <td class="w-24 whitespace-nowrap px-6 py-4">
-                  <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" :class="roleBadgeClass(user.role_label)">{{ roleLabel(user.role_label) }}</span>
-                </td>
-                <td class="w-24 whitespace-nowrap px-6 py-4">
-                  <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" :class="userStatusClass(user.status)">{{ userStatusLabel(user.status) }}</span>
-                </td>
-                <td class="w-28 whitespace-nowrap px-6 py-4">
-                  <span :class="['inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold', user.email_verified ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700']">
+        <!-- 移动端卡片列表 -->
+        <div class="md:hidden">
+          <div v-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+            <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+            {{ copy.loading }}
+          </div>
+          <div v-else-if="filteredUsers.length === 0" class="ui-empty">
+            <div class="ui-empty-icon">
+              <Users class="h-5 w-5" />
+            </div>
+            <p class="text-sm font-medium text-slate-600">{{ copy.noUsers }}</p>
+          </div>
+          <div v-else class="divide-y divide-slate-100">
+            <article v-for="user in filteredUsers" :key="user.id" class="px-4 py-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="break-words text-sm font-medium text-ink">{{ user.name || "-" }}</div>
+                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ user.candidate_ulid || "-" }}</div>
+                </div>
+                <span class="ui-badge shrink-0" :class="userStatusClass(user.status)">{{ userStatusLabel(user.status) }}</span>
+              </div>
+              <div class="mt-3 divide-y divide-slate-100 text-sm">
+                <div class="flex items-start justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.table.email }}</span>
+                  <span class="break-all text-right text-slate-700">{{ user.email || "-" }}</span>
+                </div>
+                <div class="flex items-start justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.table.location }}</span>
+                  <span class="break-words text-right text-slate-700">{{ user.location || "-" }}</span>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.table.role }}</span>
+                  <span class="ui-badge" :class="roleBadgeClass(user.role_label)">{{ roleLabel(user.role_label) }}</span>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.table.emailVerified }}</span>
+                  <span class="ui-badge" :class="user.email_verified ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'">
                     {{ user.email_verified ? copy.verified : copy.unverified }}
                   </span>
-                </td>
-                <td class="w-28 whitespace-nowrap px-6 py-4 text-slate-700">{{ formatDate(user.created_at) }}</td>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.table.created }}</span>
+                  <span class="tnum text-right text-slate-700">{{ formatDate(user.created_at) }}</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- 桌面端表格 -->
+        <div class="hidden overflow-x-auto md:block">
+          <table class="w-full min-w-[1120px] text-left text-sm">
+            <thead class="ui-table-head">
+              <tr>
+                <th class="ui-th">{{ copy.table.user }}</th>
+                <th class="ui-th">{{ copy.table.email }}</th>
+                <th class="ui-th">{{ copy.table.location }}</th>
+                <th class="ui-th w-24 whitespace-nowrap">{{ copy.table.role }}</th>
+                <th class="ui-th w-24 whitespace-nowrap">{{ copy.table.status }}</th>
+                <th class="ui-th w-28 whitespace-nowrap">{{ copy.table.emailVerified }}</th>
+                <th class="ui-th w-28 whitespace-nowrap">{{ copy.table.created }}</th>
               </tr>
-            </template>
-          </tbody>
-        </table>
-      </div>
-      <div class="flex flex-col items-stretch justify-end gap-3 border-t border-slate-100 px-4 py-4 sm:flex-row sm:items-center md:px-6">
-        <button class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold disabled:opacity-40" type="button" :disabled="loading || !canPrevUsers" @click="loadUserPage(userPage - 1)">
-          {{ copy.prev }}
-        </button>
-        <span class="text-center text-sm font-bold text-slate-500 sm:text-left">{{ copy.pageText(userPage) }}</span>
-        <button class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold disabled:opacity-40" type="button" :disabled="loading || !canNextUsers" @click="loadUserPage(userPage + 1)">
-          {{ copy.next }}
-        </button>
-      </div>
-    </section>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-if="loading">
+                <td colspan="7" class="px-4 py-12 text-center text-sm text-slate-400">
+                  <Loader2 class="mr-2 inline h-4 w-4 animate-spin text-accent-500" />
+                  {{ copy.loading }}
+                </td>
+              </tr>
+              <tr v-else-if="filteredUsers.length === 0">
+                <td colspan="7">
+                  <div class="ui-empty">
+                    <div class="ui-empty-icon">
+                      <Users class="h-5 w-5" />
+                    </div>
+                    <p class="text-sm font-medium text-slate-600">{{ copy.noUsers }}</p>
+                  </div>
+                </td>
+              </tr>
+              <template v-else>
+                <tr v-for="user in filteredUsers" :key="user.id" class="transition-colors duration-150 hover:bg-slate-50">
+                  <td class="ui-td">
+                    <div class="font-medium text-ink">{{ user.name || "-" }}</div>
+                    <div class="tnum text-xs text-slate-400">{{ user.candidate_ulid || "-" }}</div>
+                  </td>
+                  <td class="ui-td whitespace-nowrap text-slate-600">{{ user.email || "-" }}</td>
+                  <td class="ui-td text-slate-600">{{ user.location || "-" }}</td>
+                  <td class="ui-td w-24 whitespace-nowrap">
+                    <span class="ui-badge" :class="roleBadgeClass(user.role_label)">{{ roleLabel(user.role_label) }}</span>
+                  </td>
+                  <td class="ui-td w-24 whitespace-nowrap">
+                    <span class="ui-badge" :class="userStatusClass(user.status)">{{ userStatusLabel(user.status) }}</span>
+                  </td>
+                  <td class="ui-td w-28 whitespace-nowrap">
+                    <span class="ui-badge" :class="user.email_verified ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'">
+                      {{ user.email_verified ? copy.verified : copy.unverified }}
+                    </span>
+                  </td>
+                  <td class="ui-td tnum w-28 whitespace-nowrap text-slate-600">{{ formatDate(user.created_at) }}</td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
 
-    <section class="mt-7 hidden gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-      <article class="rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div class="flex items-center justify-between border-b border-slate-100 p-6">
-          <div>
-            <h2 class="text-xl font-black">{{ copy.stageDistribution }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ copy.stageDistributionHint }}</p>
+        <!-- 分页条 -->
+        <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:justify-end md:px-5">
+          <span class="tnum text-xs text-slate-400">{{ copy.pageText(userPage) }}</span>
+          <div class="flex items-center gap-2">
+            <button class="ui-page-btn" type="button" :disabled="loading || !canPrevUsers" @click="loadUserPage(userPage - 1)">
+              {{ copy.prev }}
+            </button>
+            <button class="ui-page-btn" type="button" :disabled="loading || !canNextUsers" @click="loadUserPage(userPage + 1)">
+              {{ copy.next }}
+            </button>
           </div>
-          <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{{ totalPipelines }} {{ copy.pipelines }}</span>
         </div>
-        <div v-if="loading" class="flex h-48 items-center justify-center text-slate-400">
-          <Loader2 class="mr-2 h-5 w-5 animate-spin" />
-          {{ copy.loading }}
-        </div>
-        <div v-else-if="!data?.stage_buckets.length" class="flex h-48 items-center justify-center text-slate-400">
-          {{ copy.noStageData }}
-        </div>
-        <div v-else class="divide-y divide-slate-100">
-          <div v-for="item in data.stage_buckets" :key="`${item.stage_id}-${item.status}`" class="flex items-center justify-between gap-4 p-5">
+      </section>
+
+      <!-- 阶段分布 / 业务总览 -->
+      <section class="mt-6 hidden gap-4 xl:grid-cols-[1.1fr_0.9fr]">
+        <article class="ui-card overflow-hidden">
+          <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
             <div class="min-w-0">
-              <p class="break-all text-base font-black">{{ stageLabel(item.stage_id) }}</p>
-              <span class="mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-bold" :class="badgeClass(item.status)">
-                {{ item.status || copy.unknownStatus }}
-              </span>
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.stageDistribution }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ copy.stageDistributionHint }}</p>
             </div>
-            <div class="text-right">
-              <p class="text-3xl font-black">{{ item.count }}</p>
-              <p class="text-xs text-slate-500">{{ copy.peoplePipelines }}</p>
+            <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ totalPipelines }} {{ copy.pipelines }}</span>
+          </div>
+          <div v-if="loading" class="flex h-48 items-center justify-center gap-2 text-sm text-slate-400">
+            <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+            {{ copy.loading }}
+          </div>
+          <div v-else-if="!data?.stage_buckets.length" class="ui-empty">
+            <div class="ui-empty-icon">
+              <BarChart3 class="h-5 w-5" />
+            </div>
+            <p class="text-sm font-medium text-slate-600">{{ copy.noStageData }}</p>
+          </div>
+          <div v-else class="divide-y divide-slate-100">
+            <div v-for="item in data.stage_buckets" :key="`${item.stage_id}-${item.status}`" class="flex items-center justify-between gap-4 px-5 py-4">
+              <div class="min-w-0">
+                <p class="break-all text-sm font-medium text-ink">{{ stageLabel(item.stage_id) }}</p>
+                <span class="ui-badge mt-1.5" :class="badgeClass(item.status)">
+                  {{ item.status || copy.unknownStatus }}
+                </span>
+              </div>
+              <div class="shrink-0 text-right">
+                <p class="tnum text-[28px] font-semibold tracking-tight text-ink">{{ item.count }}</p>
+                <p class="text-xs text-slate-400">{{ copy.peoplePipelines }}</p>
+              </div>
             </div>
           </div>
-        </div>
-      </article>
+        </article>
 
-      <article class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="text-xl font-black">{{ copy.businessOverview }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ copy.businessOverviewHint }}</p>
-          </div>
-          <BarChart3 class="h-6 w-6 text-slate-400" />
-        </div>
-        <div class="mt-6 grid gap-4 sm:grid-cols-2">
-          <div class="rounded-2xl bg-slate-50 p-5">
-            <div class="flex items-center gap-2 text-slate-500">
-              <Users class="h-4 w-4" />
-              <span class="text-sm font-bold">{{ copy.candidatesTotal }}</span>
+        <article class="ui-card p-5">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.businessOverview }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ copy.businessOverviewHint }}</p>
             </div>
-            <p class="mt-4 text-3xl font-black">{{ data?.candidate_total ?? "-" }}</p>
-          </div>
-          <div class="rounded-2xl bg-slate-50 p-5">
-            <div class="flex items-center gap-2 text-slate-500">
-              <CreditCard class="h-4 w-4" />
-              <span class="text-sm font-bold">{{ copy.todayRevenue }}</span>
+            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600">
+              <BarChart3 class="h-4.5 w-4.5" />
             </div>
-            <p class="mt-4 text-2xl font-black">{{ revenueText }}</p>
-            <p class="mt-2 text-sm text-slate-500">{{ copy.paidOrders(totalPaidOrders) }}</p>
           </div>
-        </div>
-      </article>
-    </section>
+          <div class="mt-5 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+              <div class="flex items-center gap-2 text-slate-500">
+                <Users class="h-4 w-4" />
+                <span class="text-[13px] font-medium">{{ copy.candidatesTotal }}</span>
+              </div>
+              <p class="tnum mt-3 text-[28px] font-semibold tracking-tight text-ink">{{ data?.candidate_total ?? "-" }}</p>
+            </div>
+            <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+              <div class="flex items-center gap-2 text-slate-500">
+                <CreditCard class="h-4 w-4" />
+                <span class="text-[13px] font-medium">{{ copy.todayRevenue }}</span>
+              </div>
+              <p class="tnum mt-3 text-xl font-semibold tracking-tight text-accent-700">{{ revenueText }}</p>
+              <p class="mt-1 text-xs text-slate-400">{{ copy.paidOrders(totalPaidOrders) }}</p>
+            </div>
+          </div>
+        </article>
+      </section>
+    </div>
   </main>
 </template>

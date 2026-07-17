@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, Loader2, RefreshCw, Search, X } from "lucide-vue-next"
+import { FileText, Inbox, Loader2, RefreshCw, Search, X } from "lucide-vue-next"
 import { computed, onMounted, ref } from "vue"
 import { toast } from "vue-sonner"
 import { apiClient } from "@/lib/apiClient"
@@ -83,6 +83,15 @@ function summary(record: JsonRecord | null) {
   if (!record) return {}
   const value = record.summary
   return value && typeof value === "object" && !Array.isArray(value) ? (value as JsonRecord) : record
+}
+
+// Graphite 规范：状态徽章只返回配色三件套，形状由 .ui-badge 提供
+function statusBadgeClass(value: string) {
+  const status = value.trim().toUpperCase()
+  if (status.includes("SUCCESS") || status.includes("COMPLETED") || status === "OK") return "border-emerald-200 bg-emerald-50 text-emerald-700"
+  if (status.includes("FAIL") || status.includes("ERROR") || status.includes("DENIED") || status.includes("REJECT")) return "border-red-200 bg-red-50 text-red-700"
+  if (status.includes("PENDING") || status.includes("WAIT")) return "border-amber-200 bg-amber-50 text-amber-700"
+  return "border-slate-200 bg-slate-50 text-slate-600"
 }
 
 async function load() {

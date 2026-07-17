@@ -58,6 +58,7 @@ export function applicationStatusLabel(value: unknown) {
   return status || "-"
 }
 
+// Graphite 规范：浅底 + 1px 浅边框徽章配色（形状由 .ui-badge 提供）
 export function badgeClass(value: unknown) {
   const status = normalizeStatus(value)
   if (status === "UNPAID" || status === "WAIT_PAY" || status === "WAIT_PAYMENT" || status.includes("WAIT") || status.includes("PENDING") || status.includes("REVIEW") || status.includes("READY") || status === "1" || status === "4") {

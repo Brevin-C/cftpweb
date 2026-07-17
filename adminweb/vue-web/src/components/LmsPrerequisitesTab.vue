@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, Plus, Trash2 } from "lucide-vue-next"
+import { GitBranch, Loader2, Plus, Trash2 } from "lucide-vue-next"
 import { computed, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
 import { apiClient } from "@/lib/apiClient"
@@ -191,52 +191,53 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6 rounded-2xl border border-slate-200 p-5">
+  <div class="space-y-5 rounded-lg p-4 ring-1 ring-slate-900/5 md:p-5">
     <div>
-      <h3 class="text-base font-black">{{ copy.prerequisites || '前置条件' }}</h3>
-      <p class="mt-1 text-sm text-slate-500">{{ copy.prerequisitesDesc || '添加必须完成的课时或测验' }}</p>
+      <h3 class="text-[15px] font-semibold text-ink">{{ copy.prerequisites || '前置条件' }}</h3>
+      <p class="mt-0.5 text-xs text-slate-400">{{ copy.prerequisitesDesc || '添加必须完成的课时或测验' }}</p>
     </div>
-    
-    <div v-if="loading" class="flex justify-center p-8 text-slate-400">
-      <Loader2 class="h-6 w-6 animate-spin" />
+
+    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-center text-sm text-slate-400">
+      <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
     </div>
     <div v-else>
-      <div v-if="prerequisites.length === 0" class="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm font-semibold text-slate-500">
-        {{ copy.noPrerequisites || '尚未添加前置条件' }}
+      <div v-if="prerequisites.length === 0" class="ui-empty">
+        <div class="ui-empty-icon"><GitBranch class="h-5 w-5" /></div>
+        <p class="text-sm font-medium text-slate-600">{{ copy.noPrerequisites || '尚未添加前置条件' }}</p>
       </div>
       <div v-else class="space-y-3">
-        <div v-for="item in prerequisites" :key="String(item.prerequisite_id || item.prerequisite_ulid)" class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-          <div>
-            <div class="font-bold text-slate-700">{{ entityName(String(item.required_entity_id || item.required_entity_ulid)) }}</div>
-            <div class="mt-0.5 text-xs text-slate-500">
+        <div v-for="item in prerequisites" :key="String(item.prerequisite_id || item.prerequisite_ulid)" class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-900/5">
+          <div class="min-w-0">
+            <div class="text-sm font-medium text-ink">{{ entityName(String(item.required_entity_id || item.required_entity_ulid)) }}</div>
+            <div class="mt-0.5 text-xs text-slate-400">
               {{ item.required_result === 2 || item.required_result === 'PREREQUISITE_RESULT_PASSED' ? (copy.mustPass || '必须通过') : (copy.mustComplete || '必须完成') }}
             </div>
           </div>
-          <button class="shrink-0 rounded-full p-2 text-slate-400 transition hover:bg-slate-200 hover:text-red-500" :aria-label="copy.delete" @click="deletePrerequisite(item)">
+          <button class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors duration-150 hover:bg-red-50 hover:text-red-600" :aria-label="copy.delete" @click="deletePrerequisite(item)">
             <Trash2 class="h-4 w-4" />
           </button>
         </div>
       </div>
     </div>
-    
-    <form class="flex flex-wrap items-end gap-3 border-t border-slate-200 pt-5" @submit.prevent="addPrerequisite">
-      <label class="flex-1 space-y-2 text-sm font-bold min-w-[200px]">
-        <span>{{ copy.requireEntity || '要求完成项' }}</span>
-        <select v-model="formRequiredEntity" class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-semibold outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" required>
+
+    <form class="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-5" @submit.prevent="addPrerequisite">
+      <label class="grid min-w-[200px] flex-1 gap-1.5">
+        <span class="ui-label">{{ copy.requireEntity || '要求完成项' }}</span>
+        <select v-model="formRequiredEntity" class="ui-input" required>
           <option value="" disabled>{{ copy.selectRequireEntity || '请选择一个课时/章节/测验' }}</option>
           <option v-for="entity in availableEntities" :key="entity.id" :value="entity.id">
             {{ entity.title }}
           </option>
         </select>
       </label>
-      <label v-if="selectedEntityType === 2" class="space-y-2 text-sm font-bold w-[140px]">
-        <span>{{ copy.requireStandard || '要求标准' }}</span>
-        <select v-model="formRequiredResult" class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-semibold outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" required>
+      <label v-if="selectedEntityType === 2" class="grid w-[140px] gap-1.5">
+        <span class="ui-label">{{ copy.requireStandard || '要求标准' }}</span>
+        <select v-model="formRequiredResult" class="ui-input" required>
           <option :value="2">{{ copy.mustPass || '必须通过' }}</option>
           <option :value="1">{{ copy.mustComplete || '必须完成' }}</option>
         </select>
       </label>
-      <button class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-blue-700 px-4 font-bold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50" type="submit" :disabled="!formRequiredEntity || adding">
+      <button class="ui-btn ui-btn-primary" type="submit" :disabled="!formRequiredEntity || adding">
         <Loader2 v-if="adding" class="h-4 w-4 animate-spin" />
         <Plus v-else class="h-4 w-4" />
         {{ copy.add || '添加' }}

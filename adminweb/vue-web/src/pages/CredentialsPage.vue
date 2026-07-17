@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, Plus, RefreshCw, Trash2, X } from "lucide-vue-next"
+import { Loader2, Plus, RefreshCw, ShieldCheck, Trash2, X } from "lucide-vue-next"
 import { computed, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
@@ -198,192 +198,266 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="mx-auto flex min-h-screen w-full max-w-[1480px] flex-col gap-5 px-4 py-5 md:gap-6 md:px-8 md:py-8">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-black tracking-tight md:text-4xl">{{ copy.pageTitle }}</h1>
-        <p class="mt-2 text-slate-600">{{ copy.pageDescription }}</p>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <button class="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-bold shadow-sm" type="button" @click="load">
-          <RefreshCw class="h-4 w-4" :class="loading ? 'animate-spin' : ''" />
-          {{ copy.refresh }}
-        </button>
-        <button class="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white shadow-sm" type="button" @click="startCreate">
-          <Plus class="h-4 w-4" />
-          {{ copy.newCredential }}
-        </button>
+  <main class="min-h-screen">
+    <!-- 粘性紧凑顶栏 -->
+    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div class="flex h-14 items-center gap-3 pl-14 pr-4 md:pl-6 md:pr-6">
+        <h1 class="shrink-0 text-lg font-semibold tracking-tight text-ink" :title="copy.pageDescription">{{ copy.pageTitle }}</h1>
+        <p class="hidden min-w-0 truncate text-xs text-slate-400 lg:block">{{ copy.pageDescription }}</p>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <button class="ui-btn ui-btn-secondary px-2.5 sm:px-3.5" type="button" @click="load">
+            <RefreshCw class="h-4 w-4" :class="loading ? 'animate-spin' : ''" />
+            <span class="hidden sm:inline">{{ copy.refresh }}</span>
+          </button>
+          <button class="ui-btn ui-btn-primary px-2.5 sm:px-3.5" type="button" @click="startCreate">
+            <Plus class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ copy.newCredential }}</span>
+          </button>
+        </div>
       </div>
     </header>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:rounded-3xl">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 md:p-5">
-        <div class="min-w-0">
-          <h2 class="text-xl font-black">{{ copy.listTitle }}</h2>
-          <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
-        </div>
-        <span class="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-sm font-black text-slate-600">{{ copy.total(definitions.length) }}</span>
-      </div>
-      <div v-if="loading" class="p-8 text-center text-slate-500 md:p-12">
-        <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
-        {{ copy.loading }}
-      </div>
-      <div v-else-if="!definitions.length" class="p-8 text-center text-slate-500 md:p-12">{{ copy.empty }}</div>
-      <template v-else>
-        <div class="hidden grid-cols-[minmax(0,1fr)_180px_112px] gap-4 border-b border-slate-100 bg-slate-50 px-5 py-3 text-xs font-black uppercase tracking-wide text-slate-500 md:grid">
-          <span>{{ copy.columns.credential }}</span>
-          <span class="text-center">{{ copy.columns.category }}</span>
-          <span class="text-right">{{ copy.columns.action }}</span>
-        </div>
-        <div
-          v-for="definition in definitions"
-          :key="definitionUlid(definition)"
-          class="flex w-full cursor-pointer flex-col gap-3 border-b border-slate-100 px-4 py-4 text-left transition last:border-b-0 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 md:grid md:grid-cols-[minmax(0,1fr)_180px_112px] md:gap-4 md:px-5"
-          :class="mode === 'detail' && definitionUlid(selected) === definitionUlid(definition) ? 'bg-sky-50' : ''"
-          role="button"
-          tabindex="0"
-          @click="selectDefinition(definition)"
-          @keydown.enter.prevent="selectDefinition(definition)"
-          @keydown.space.prevent="selectDefinition(definition)"
-        >
-          <div class="min-w-0">
-            <div class="break-words text-lg font-black md:truncate">{{ definitionName(definition) }}</div>
-            <div class="mt-2 break-all text-xs font-semibold text-slate-500">ID: {{ definitionUlid(definition) || "-" }}</div>
-          </div>
-          <span class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 md:block md:self-center md:justify-self-center md:rounded-none md:bg-transparent md:p-0">
-            <span class="text-xs font-black text-slate-400 md:hidden">{{ copy.columns.category }}</span>
-            <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-600">{{ categoryLabel(definition.category) }}</span>
-          </span>
-          <button class="inline-flex w-full items-center justify-center rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 transition hover:underline md:w-auto md:self-center md:justify-self-end md:border-0 md:bg-transparent md:px-0 md:py-0" type="button" @click.stop="selectDefinition(definition)">
-            {{ copy.viewDetails }}
-          </button>
-        </div>
-      </template>
-    </section>
-
-    <Teleport to="body">
-      <div v-if="detailOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-0 md:p-6">
-        <div class="flex h-full max-h-none w-full max-w-[1180px] flex-col overflow-hidden rounded-none bg-white shadow-2xl md:h-auto md:max-h-[88vh] md:rounded-3xl">
-          <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 md:px-6 md:py-5">
+    <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
+      <!-- 资格列表 -->
+      <section class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
-              <h2 class="break-words text-xl font-black md:truncate md:text-2xl">{{ mode === "create" ? copy.createTitle : selected ? definitionName(selected) : copy.detailTitle }}</h2>
-              <p class="mt-1 break-all text-sm text-slate-500">
-                {{ mode === "create" ? copy.createHint : definitionUlid(selected) || copy.selectCredential }}
-              </p>
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
             </div>
-            <div class="flex items-center gap-3">
-              <Loader2 v-if="detailLoading" class="h-4 w-4 animate-spin text-slate-400" />
-              <button class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900" type="button" :aria-label="copy.close" @click="closeDetail">
-                <X class="h-5 w-5" />
-              </button>
+            <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.total(definitions.length) }}</span>
+          </div>
+        </div>
+
+        <div v-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+          <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+          {{ copy.loading }}
+        </div>
+        <div v-else-if="!definitions.length" class="ui-empty">
+          <div class="ui-empty-icon">
+            <ShieldCheck class="h-5 w-5" />
+          </div>
+          <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
+        </div>
+        <template v-else>
+          <!-- 移动端卡片列表 -->
+          <div class="md:hidden">
+            <div class="divide-y divide-slate-100">
+              <article
+                v-for="definition in definitions"
+                :key="`m-${definitionUlid(definition)}`"
+                class="cursor-pointer px-4 py-4 transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/60"
+                :class="mode === 'detail' && definitionUlid(selected) === definitionUlid(definition) ? 'bg-accent-50/60' : ''"
+                role="button"
+                tabindex="0"
+                @click="selectDefinition(definition)"
+                @keydown.enter.prevent="selectDefinition(definition)"
+                @keydown.space.prevent="selectDefinition(definition)"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="break-words text-sm font-medium text-ink">{{ definitionName(definition) }}</div>
+                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">ID: {{ definitionUlid(definition) || "-" }}</div>
+                  </div>
+                  <span class="ui-badge shrink-0 border-slate-200 bg-slate-50 text-slate-600">{{ categoryLabel(definition.category) }}</span>
+                </div>
+                <button class="ui-btn ui-btn-secondary mt-3 w-full" type="button" @click.stop="selectDefinition(definition)">
+                  {{ copy.viewDetails }}
+                </button>
+              </article>
             </div>
           </div>
 
-          <section class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-            <template v-if="mode === 'create'">
-              <div class="grid gap-5">
-                <div class="grid items-start gap-4 md:grid-cols-2">
-                  <label class="grid gap-2 text-sm font-bold">
-                    <span><span class="mr-1 text-red-500">*</span>{{ copy.labels.name }}</span>
-                    <input v-model="name" class="rounded-xl border border-slate-200 px-4 py-3" maxlength="120" :placeholder="copy.placeholders.name" />
-                  </label>
-                  <label class="grid gap-2 text-sm font-bold">
-                    <span><span class="mr-1 text-red-500">*</span>{{ copy.labels.category }}</span>
-                    <select v-model="category" class="rounded-xl border border-slate-200 px-4 py-3">
-                      <option value="" disabled>{{ copy.placeholders.category }}</option>
-                      <option v-for="option in categoryOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-                    </select>
-                  </label>
-                  <label class="grid gap-2 text-sm font-bold">
-                    <span><span class="mr-1 text-red-500">*</span>{{ copy.labels.respath }}</span>
-                    <input v-model="respath" class="rounded-xl border border-slate-200 px-4 py-3" maxlength="240" :placeholder="copy.placeholders.respath" @input="onRespathInput" />
-                    <div class="text-xs font-normal text-slate-500">{{ copy.respathHint }}</div>
-                  </label>
-                  <label class="grid gap-2 text-sm font-bold">
-                    {{ copy.labels.acquisitionMethod }}
-                    <input v-model="acquisitionMethod" class="rounded-xl border border-slate-200 px-4 py-3" maxlength="240" :placeholder="copy.placeholders.optional" />
-                  </label>
+          <!-- 桌面端表格 -->
+          <div class="hidden overflow-x-auto md:block">
+            <table class="w-full min-w-[720px] text-left text-sm">
+              <thead class="ui-table-head">
+                <tr>
+                  <th class="ui-th">{{ copy.columns.credential }}</th>
+                  <th class="ui-th w-44 whitespace-nowrap">{{ copy.columns.category }}</th>
+                  <th class="ui-th w-28 whitespace-nowrap text-right">{{ copy.columns.action }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="definition in definitions"
+                  :key="definitionUlid(definition)"
+                  class="cursor-pointer transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/60"
+                  :class="mode === 'detail' && definitionUlid(selected) === definitionUlid(definition) ? 'bg-accent-50/60' : ''"
+                  role="button"
+                  tabindex="0"
+                  @click="selectDefinition(definition)"
+                  @keydown.enter.prevent="selectDefinition(definition)"
+                  @keydown.space.prevent="selectDefinition(definition)"
+                >
+                  <td class="ui-td">
+                    <div class="font-medium text-ink">{{ definitionName(definition) }}</div>
+                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">ID: {{ definitionUlid(definition) || "-" }}</div>
+                  </td>
+                  <td class="ui-td w-44 whitespace-nowrap">
+                    <span class="ui-badge border-slate-200 bg-slate-50 text-slate-600">{{ categoryLabel(definition.category) }}</span>
+                  </td>
+                  <td class="ui-td w-28 whitespace-nowrap text-right">
+                    <button class="ui-btn ui-btn-ghost h-8 px-2.5" type="button" @click.stop="selectDefinition(definition)">
+                      {{ copy.viewDetails }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+      </section>
+    </div>
+
+    <!-- 详情 / 新建弹窗 -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="detailOpen" class="ui-modal-mask p-0 md:p-6">
+          <Transition name="pop" appear>
+            <section class="ui-modal-panel h-full max-h-none rounded-none md:h-auto md:max-h-[88vh] md:max-w-4xl md:rounded-xl" role="dialog" aria-modal="true">
+              <div class="ui-modal-head">
+                <div class="min-w-0">
+                  <h3 class="break-words text-[15px] font-semibold text-ink">{{ mode === "create" ? copy.createTitle : selected ? definitionName(selected) : copy.detailTitle }}</h3>
+                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">
+                    {{ mode === "create" ? copy.createHint : definitionUlid(selected) || copy.selectCredential }}
+                  </p>
                 </div>
-                <label class="grid gap-2 text-sm font-bold">
-                  <span><span class="mr-1 text-red-500">*</span>{{ copy.labels.description }}</span>
-                  <textarea v-model="description" class="min-h-28 rounded-xl border border-slate-200 px-4 py-3" maxlength="1000" :placeholder="copy.placeholders.description" />
-                </label>
-                <div class="rounded-2xl border border-slate-200 p-4">
-                  <div class="mb-3 flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <div class="font-black">{{ copy.labels.fileConstraints }}</div>
-                      <div class="mt-1 text-xs text-slate-500">{{ copy.fileConstraintsHint }}</div>
-                    </div>
-                    <button class="inline-flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold sm:w-auto" type="button" @click="addConstraint">
-                      <Plus class="h-4 w-4" />
-                      {{ copy.addFile }}
-                    </button>
-                  </div>
-                  <div v-for="(constraint, index) in constraints" :key="index" class="mb-3 grid gap-3 rounded-xl bg-slate-50 p-3 md:grid-cols-[1fr_170px_100px_auto]">
-                    <input v-model="constraint.name" class="rounded-lg border border-slate-200 px-3 py-2" maxlength="120" :placeholder="copy.placeholders.filePurpose" />
-                    <select v-model.number="constraint.type" class="rounded-lg border border-slate-200 px-3 py-2">
-                      <option v-for="type in fileTypes" :key="type.value" :value="type.value">{{ type.label }}</option>
-                    </select>
-                    <label class="flex items-center gap-2 text-sm font-bold">
-                      <input v-model="constraint.is_required" type="checkbox" />
-                      {{ copy.required }}
-                    </label>
-                    <button class="inline-flex items-center justify-center rounded-lg border px-3 py-2 text-red-600" type="button" @click="constraints.splice(index, 1)">
-                      <Trash2 class="h-4 w-4" />
-                    </button>
-                  </div>
-                  <div v-if="!constraints.length" class="text-sm text-slate-500">{{ copy.noFileConstraints }}</div>
+                <div class="flex shrink-0 items-center gap-2">
+                  <Loader2 v-if="detailLoading" class="h-4 w-4 animate-spin text-accent-500" />
+                  <button
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                    type="button"
+                    :aria-label="copy.close"
+                    @click="closeDetail"
+                  >
+                    <X class="h-4 w-4" />
+                  </button>
                 </div>
               </div>
-            </template>
 
-            <template v-else>
-              <div v-if="!selected" class="p-10 text-center text-slate-500">{{ copy.selectCredential }}</div>
-              <div v-else class="space-y-5">
-                <div class="grid gap-4 md:grid-cols-2">
-                  <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <div class="text-xs font-black uppercase text-slate-400">{{ copy.labels.name }}</div>
-                    <div class="mt-2 break-all text-sm font-bold text-slate-950">{{ definitionName(selected) }}</div>
+              <div class="ui-modal-body">
+                <template v-if="mode === 'create'">
+                  <div class="grid gap-5">
+                    <div class="grid items-start gap-4 md:grid-cols-2">
+                      <label class="grid gap-1.5">
+                        <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.labels.name }}</span>
+                        <input v-model="name" class="ui-input" maxlength="120" :placeholder="copy.placeholders.name" />
+                      </label>
+                      <label class="grid gap-1.5">
+                        <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.labels.category }}</span>
+                        <select v-model="category" class="ui-input">
+                          <option value="" disabled>{{ copy.placeholders.category }}</option>
+                          <option v-for="option in categoryOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                        </select>
+                      </label>
+                      <label class="grid gap-1.5">
+                        <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.labels.respath }}</span>
+                        <input v-model="respath" class="ui-input" maxlength="240" :placeholder="copy.placeholders.respath" @input="onRespathInput" />
+                        <p class="text-xs text-slate-400">{{ copy.respathHint }}</p>
+                      </label>
+                      <label class="grid gap-1.5">
+                        <span class="ui-label">{{ copy.labels.acquisitionMethod }}</span>
+                        <input v-model="acquisitionMethod" class="ui-input" maxlength="240" :placeholder="copy.placeholders.optional" />
+                      </label>
+                    </div>
+                    <label class="grid gap-1.5">
+                      <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.labels.description }}</span>
+                      <textarea v-model="description" class="ui-textarea min-h-28" maxlength="1000" :placeholder="copy.placeholders.description" />
+                    </label>
+                    <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+                        <div class="min-w-0">
+                          <h4 class="text-sm font-semibold text-ink">{{ copy.labels.fileConstraints }}</h4>
+                          <p class="mt-0.5 text-xs text-slate-400">{{ copy.fileConstraintsHint }}</p>
+                        </div>
+                        <button class="ui-btn ui-btn-secondary w-full sm:w-auto" type="button" @click="addConstraint">
+                          <Plus class="h-4 w-4" />
+                          {{ copy.addFile }}
+                        </button>
+                      </div>
+                      <div
+                        v-for="(constraint, index) in constraints"
+                        :key="index"
+                        class="mb-3 grid items-center gap-3 rounded-lg bg-white p-3 ring-1 ring-slate-900/5 last:mb-0 md:grid-cols-[minmax(0,1fr)_170px_100px_auto]"
+                      >
+                        <input v-model="constraint.name" class="ui-input" maxlength="120" :placeholder="copy.placeholders.filePurpose" />
+                        <select v-model.number="constraint.type" class="ui-input">
+                          <option v-for="type in fileTypes" :key="type.value" :value="type.value">{{ type.label }}</option>
+                        </select>
+                        <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                          <input v-model="constraint.is_required" class="h-4 w-4 shrink-0 accent-accent-600" type="checkbox" />
+                          {{ copy.required }}
+                        </label>
+                        <button
+                          class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 ring-1 ring-slate-200 ring-inset transition-colors duration-150 hover:bg-red-50 hover:text-red-600"
+                          type="button"
+                          @click="constraints.splice(index, 1)"
+                        >
+                          <Trash2 class="h-4 w-4" />
+                        </button>
+                      </div>
+                      <p v-if="!constraints.length" class="text-sm text-slate-500">{{ copy.noFileConstraints }}</p>
+                    </div>
                   </div>
-                  <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <div class="text-xs font-black uppercase text-slate-400">{{ copy.labels.category }}</div>
-                    <div class="mt-2 break-all text-sm font-bold text-slate-950">{{ categoryLabel(selected.category) }}</div>
-                  </div>
-                  <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <div class="text-xs font-black uppercase text-slate-400">{{ copy.labels.respath }}</div>
-                    <div class="mt-2 break-all text-sm font-bold text-slate-950">{{ selected.respath || "-" }}</div>
-                  </div>
-                  <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <div class="text-xs font-black uppercase text-slate-400">{{ copy.labels.description }}</div>
-                    <div class="mt-2 break-all text-sm font-bold text-slate-950">{{ selected.description || "-" }}</div>
-                  </div>
-                </div>
+                </template>
 
-                <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <div class="mb-3 text-sm font-black">{{ copy.labels.requiredFiles }}</div>
-                  <div v-if="!fileConstraints(selected).length" class="text-sm text-slate-500">{{ copy.noFileConstraints }}</div>
-                  <div v-else class="grid gap-3 md:grid-cols-2">
-                    <div v-for="constraint in fileConstraints(selected)" :key="String(constraint.name)" class="rounded-xl border border-slate-200 bg-white p-4">
-                      <div class="font-bold">{{ constraint.name || copy.unnamedFile }}</div>
-                      <div class="mt-1 text-sm text-slate-500">
-                        {{ copy.fileTypePrefix }} {{ fileTypeLabel(constraint.type) }}
-                        · {{ constraint.is_required ? copy.required : copy.optional }}
+                <template v-else>
+                  <div v-if="!selected" class="ui-empty">
+                    <div class="ui-empty-icon">
+                      <ShieldCheck class="h-5 w-5" />
+                    </div>
+                    <p class="text-sm font-medium text-slate-600">{{ copy.selectCredential }}</p>
+                  </div>
+                  <div v-else class="space-y-4">
+                    <div class="grid gap-3 md:grid-cols-2">
+                      <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                        <div class="ui-label">{{ copy.labels.name }}</div>
+                        <div class="mt-1.5 break-all text-sm font-medium text-ink">{{ definitionName(selected) }}</div>
+                      </div>
+                      <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                        <div class="ui-label">{{ copy.labels.category }}</div>
+                        <div class="mt-1.5 break-all text-sm font-medium text-ink">{{ categoryLabel(selected.category) }}</div>
+                      </div>
+                      <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                        <div class="ui-label">{{ copy.labels.respath }}</div>
+                        <div class="tnum mt-1.5 break-all text-sm text-slate-700">{{ selected.respath || "-" }}</div>
+                      </div>
+                      <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                        <div class="ui-label">{{ copy.labels.description }}</div>
+                        <div class="mt-1.5 break-all text-sm text-slate-700">{{ selected.description || "-" }}</div>
+                      </div>
+                    </div>
+
+                    <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                      <h4 class="text-sm font-semibold text-ink">{{ copy.labels.requiredFiles }}</h4>
+                      <p v-if="!fileConstraints(selected).length" class="mt-2 text-sm text-slate-500">{{ copy.noFileConstraints }}</p>
+                      <div v-else class="mt-3 grid gap-3 md:grid-cols-2">
+                        <div v-for="constraint in fileConstraints(selected)" :key="String(constraint.name)" class="rounded-lg bg-white p-4 ring-1 ring-slate-900/5">
+                          <div class="text-sm font-medium text-ink">{{ constraint.name || copy.unnamedFile }}</div>
+                          <div class="mt-1 text-xs text-slate-500">
+                            {{ copy.fileTypePrefix }} {{ fileTypeLabel(constraint.type) }}
+                            · {{ constraint.is_required ? copy.required : copy.optional }}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
+                </template>
               </div>
-            </template>
-          </section>
 
-          <div v-if="mode === 'create'" class="flex shrink-0 flex-col justify-end gap-3 border-t border-slate-200 bg-white px-4 py-4 sm:flex-row md:px-5">
-            <button class="h-10 rounded-xl border border-slate-900 px-5 font-bold text-slate-950 disabled:opacity-50" type="button" :disabled="creating" @click="closeDetail">{{ copy.cancel }}</button>
-            <button class="inline-flex h-10 min-w-[180px] items-center justify-center rounded-xl bg-blue-700 px-4 font-bold text-white disabled:opacity-50" type="button" :disabled="creating" @click="createDefinition">
-              {{ creating ? copy.creating : copy.create }}
-            </button>
-          </div>
+              <div v-if="mode === 'create'" class="ui-modal-foot">
+                <button class="ui-btn ui-btn-secondary" type="button" :disabled="creating" @click="closeDetail">{{ copy.cancel }}</button>
+                <button class="ui-btn ui-btn-primary min-w-[120px]" type="button" :disabled="creating" @click="createDefinition">
+                  <Loader2 v-if="creating" class="h-4 w-4 animate-spin" />
+                  {{ creating ? copy.creating : copy.create }}
+                </button>
+              </div>
+            </section>
+          </Transition>
         </div>
-      </div>
+      </Transition>
     </Teleport>
-  </section>
+  </main>
 </template>

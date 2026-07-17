@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue"
-import { Search, X } from "lucide-vue-next"
+import { ChevronRight, Inbox, Loader2, RefreshCw, Search, TriangleAlert, X } from "lucide-vue-next"
 import { toast } from "vue-sonner"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate } from "@/lib/display"
 import { useAdminLanguage } from "@/lib/language"
+import { badgeClass, normalizeStatus } from "@/lib/status"
 
 type JsonRecord = Record<string, unknown>
 type PaginationMode = "offset" | "page"
@@ -586,18 +587,22 @@ function getTitle(item: JsonRecord) {
   return title === undefined ? getItemID(item) || copy.value.untitled : String(title)
 }
 
+function getItemStatusRaw(item: JsonRecord) {
+  const raw = getField(item, ["task_status", "taskStatus", "processed_status", "processedStatus", "event_status", "eventStatus", "status"])
+  return raw === undefined ? "" : String(raw)
+}
+
+function getItemStatusLabel(item: JsonRecord) {
+  const raw = getItemStatusRaw(item)
+  if (!raw) return ""
+  if (activeModule.value.key === "payWebhooks") return payWebhookProcessedStatusLabel(raw) || raw
+  if (activeModule.value.key === "examAudit") return examAuditProcessedStatusLabel(raw) || raw
+  return statusLabel(raw) || raw
+}
+
 function getSubtitle(item: JsonRecord) {
-  const rawStatus = getField(item, ["task_status", "taskStatus", "processed_status", "processedStatus", "event_status", "eventStatus", "status"])
-  const mappedStatus = rawStatus
-    ? activeModule.value.key === "payWebhooks"
-      ? payWebhookProcessedStatusLabel(rawStatus)
-      : activeModule.value.key === "examAudit"
-        ? examAuditProcessedStatusLabel(rawStatus)
-        : statusLabel(rawStatus)
-    : undefined
   const time = getField(item, ["created_at", "createdAt", "scheduled_at", "scheduledAt"])
-  const parts = [mappedStatus, formatDate(time)].filter((value) => value !== undefined && value !== "")
-  return parts.map(String).join(" · ")
+  return formatDate(time)
 }
 
 function extractItems(data: JsonRecord, module: OpsModule) {
@@ -1476,6 +1481,23 @@ function closeDetailModal() {
   showDetailModal.value = false
 }
 
+// 样式辅助：忽略类属于危险操作，使用 danger 配方；重试用次按钮配方。
+function actionButtonClass(key: OpsAction["key"]) {
+  return key === "ignore" ? "ui-btn ui-btn-danger" : "ui-btn ui-btn-secondary"
+}
+
+// 样式辅助：状态徽章只返回配色三件套（形状由 .ui-badge 提供）；先覆盖本页消息/任务状态，再兜底到通用 badgeClass。
+function opsStatusBadgeClass(value: unknown) {
+  const status = normalizeStatus(value)
+  if (status === "SENT" || status === "PROCESSED" || status === "DELIVERED" || status === "SUCCEEDED" || status === "SUCCESS" || status === "ACTIVE") {
+    return "border-emerald-200 bg-emerald-50 text-emerald-700"
+  }
+  if (status === "IGNORED" || status === "SKIPPED") {
+    return "border-slate-200 bg-slate-50 text-slate-600"
+  }
+  return badgeClass(status)
+}
+
 async function runAction(action: OpsAction) {
   const module = activeModule.value
   const id = getItemID(selected.value, module)
@@ -1522,191 +1544,242 @@ void loadList()
 </script>
 
 <template>
-  <section class="mx-auto flex min-h-screen w-full max-w-[1600px] flex-col gap-5 px-4 py-5 md:px-8 md:py-6">
-    <header class="flex flex-col items-start gap-4 md:flex-row md:items-end md:justify-between">
-      <div class="min-w-0">
-        <p class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">{{ copy.eyebrow }}</p>
-        <h1 class="mt-2 text-3xl font-black text-slate-950">{{ copy.title }}</h1>
-        <p class="mt-2 text-sm font-medium text-slate-500">{{ copy.subtitle }}</p>
+  <main class="min-h-screen">
+    <!-- 粘性紧凑顶栏 -->
+    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div class="flex h-14 items-center gap-3 pl-14 pr-4 md:pl-6 md:pr-6">
+        <h1 class="shrink-0 text-lg font-semibold tracking-tight text-ink" :title="copy.subtitle">{{ copy.title }}</h1>
+        <p class="hidden min-w-0 truncate text-xs text-slate-400 lg:block">{{ copy.subtitle }}</p>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <button class="ui-btn ui-btn-primary px-2.5 sm:px-3.5" type="button" :disabled="loading" @click="loadList(true)">
+            <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
+            <RefreshCw v-else class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ copy.refresh }}</span>
+          </button>
+        </div>
       </div>
-      <button class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-black text-slate-900 shadow-sm hover:border-slate-500" @click="loadList(true)">
-        {{ copy.refresh }}
-      </button>
     </header>
 
-    <div class="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-      <div v-for="group in moduleGroups" :key="group.key">
-        <div class="mb-2 text-xs font-black tracking-wider text-slate-400 uppercase">{{ (copy.groups as Record<string, string>)[group.key] }}</div>
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="module in group.modules"
-            :key="module.key"
-            class="min-h-10 min-w-[128px] flex-1 rounded-xl border px-3.5 py-2 text-left text-sm font-black transition md:flex-none"
-            :class="module.key === activeKey ? 'border-sky-300 bg-sky-50 text-sky-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'"
-            @click="activeKey = module.key"
-          >
-            {{ module.label }}
+    <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
+      <!-- 模块分组（分段控件 Tabs） -->
+      <section class="ui-card mb-4 p-4 md:p-5">
+        <div class="flex flex-col gap-4">
+          <div v-for="group in moduleGroups" :key="group.key">
+            <p class="mb-1.5 text-xs font-medium text-slate-500">{{ (copy.groups as Record<string, string>)[group.key] }}</p>
+            <div class="ui-tabs flex-wrap" role="tablist">
+              <button
+                v-for="module in group.modules"
+                :key="module.key"
+                class="ui-tab"
+                :class="module.key === activeKey ? 'ui-tab-active' : ''"
+                type="button"
+                role="tab"
+                :aria-selected="module.key === activeKey"
+                @click="activeKey = module.key"
+              >
+                {{ module.label }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 当前模块与筛选 -->
+      <section class="ui-card mb-4 p-4 md:p-5">
+        <div class="min-w-0">
+          <h2 class="text-[15px] font-semibold text-ink">{{ activeModule.label }}</h2>
+          <p class="mt-0.5 text-xs text-slate-400">{{ activeModule.description }}</p>
+        </div>
+
+        <div v-if="activeModule.filters?.length" class="mt-4 flex flex-wrap items-end gap-3">
+          <div v-for="filter in activeModule.filters" :key="filter.key" class="grid w-full gap-1.5 sm:w-[200px] 2xl:w-[220px]">
+            <span class="ui-label">{{ filter.label }}</span>
+            <select
+              v-if="filter.options?.length"
+              v-model="activeFilters[filter.key]"
+              class="ui-input"
+              @change="loadList(true)"
+            >
+              <option v-for="option in filter.options" :key="option.value || 'all'" :value="option.value">{{ option.label }}</option>
+            </select>
+            <div v-else class="relative">
+              <input
+                v-model="activeFilters[filter.key]"
+                class="ui-input pr-9"
+                :type="filter.inputType || 'text'"
+                :placeholder="filter.placeholder || ''"
+                @keyup.enter="loadList(true)"
+              />
+              <button
+                v-if="activeFilters[filter.key]"
+                class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
+                type="button"
+                :aria-label="copy.clearInput"
+                :title="copy.clearInput"
+                @click="clearFilterInput(filter.key)"
+              >
+                <X class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+          <button class="ui-btn ui-btn-primary w-full sm:w-auto" type="button" @click="loadList(true)">
+            <Search class="h-4 w-4" />
+            {{ copy.search }}
           </button>
         </div>
-      </div>
+      </section>
+
+      <!-- 记录列表 -->
+      <section class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
+            </div>
+            <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.total(total) }}</span>
+          </div>
+        </div>
+
+        <div v-if="missingRequiredFilters.length" class="ui-empty">
+          <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+            <TriangleAlert class="h-5 w-5" />
+          </div>
+          <p class="text-sm font-medium text-amber-700">{{ copy.requiredPrefix }} {{ missingRequiredFilterLabels.join(", ") }}</p>
+        </div>
+        <div v-else-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+          <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+          {{ copy.loading }}
+        </div>
+        <div v-else-if="!items.length" class="ui-empty">
+          <div class="ui-empty-icon">
+            <Inbox class="h-5 w-5" />
+          </div>
+          <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
+        </div>
+        <div v-else>
+          <div class="grid grid-cols-[minmax(0,1fr)_96px] gap-3 border-b border-slate-200/70 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500 md:grid-cols-[minmax(0,1fr)_112px] md:gap-4 md:px-5">
+            <span>{{ copy.record }}</span>
+            <span class="text-right">{{ copy.operation }}</span>
+          </div>
+          <button
+            v-for="item in items"
+            :key="getItemID(item) || stringify(item)"
+            class="grid w-full gap-3 border-b border-slate-100 px-4 py-4 text-left transition-colors duration-150 last:border-b-0 hover:bg-slate-50 md:grid-cols-[minmax(0,1fr)_112px] md:items-center md:gap-4 md:px-5"
+            :class="getItemID(item) === getItemID(selected) ? 'bg-accent-50/60' : ''"
+            type="button"
+            @click="openItem(item)"
+          >
+            <span class="min-w-0">
+              <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="min-w-0 break-words text-sm font-medium text-ink">{{ getTitle(item) }}</span>
+                <span v-if="getItemStatusLabel(item)" class="ui-badge shrink-0" :class="opsStatusBadgeClass(getItemStatusRaw(item))">
+                  {{ getItemStatusLabel(item) }}
+                </span>
+              </span>
+              <span class="tnum mt-0.5 block break-all text-xs text-slate-400">{{ getItemID(item) || "-" }}</span>
+              <span class="tnum mt-0.5 block break-words text-xs text-slate-500">{{ getSubtitle(item) || "-" }}</span>
+            </span>
+            <span class="inline-flex items-center justify-center gap-1 rounded-lg bg-slate-50 px-3 py-2 text-[13px] font-medium text-accent-700 ring-1 ring-slate-900/5 md:justify-self-end md:bg-transparent md:px-0 md:py-0 md:ring-0">
+              {{ copy.viewDetail }}
+              <ChevronRight class="h-3.5 w-3.5" />
+            </span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 border-t border-slate-100 px-4 py-3 md:px-5">
+          <div class="flex w-full items-center gap-2 md:w-auto">
+            <button class="ui-page-btn flex-1 md:flex-none" type="button" :disabled="page <= 1 && offset <= 0" @click="previousPage">
+              {{ copy.previous }}
+            </button>
+            <button class="ui-page-btn flex-1 md:flex-none" type="button" :disabled="items.length < pageSize" @click="nextPage">
+              {{ copy.next }}
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-      <div class="min-w-0">
-        <h2 class="text-xl font-black text-slate-950">{{ activeModule.label }}</h2>
-        <p class="mt-1 text-sm font-medium text-slate-500">{{ activeModule.description }}</p>
-      </div>
-
-      <div v-if="activeModule.filters?.length" class="mt-4 flex flex-wrap items-end gap-3">
-        <div v-for="filter in activeModule.filters" :key="filter.key" class="w-full space-y-1 sm:w-[200px] 2xl:w-[220px]">
-          <label class="text-xs font-black text-slate-500">{{ filter.label }}</label>
-          <select
-            v-if="filter.options?.length"
-            v-model="activeFilters[filter.key]"
-            class="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold outline-none focus:border-sky-400"
-            @change="loadList(true)"
-          >
-            <option v-for="option in filter.options" :key="option.value || 'all'" :value="option.value">{{ option.label }}</option>
-          </select>
-          <div v-else class="relative">
-            <input
-              v-model="activeFilters[filter.key]"
-              class="h-11 w-full rounded-xl border border-slate-200 px-3 pr-10 text-sm font-bold outline-none focus:border-sky-400"
-              :type="filter.inputType || 'text'"
-              :placeholder="filter.placeholder || ''"
-              @keyup.enter="loadList(true)"
-            />
-            <button
-              v-if="activeFilters[filter.key]"
-              class="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-              type="button"
-              :aria-label="copy.clearInput"
-              :title="copy.clearInput"
-              @click="clearFilterInput(filter.key)"
-            >
-              <X class="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-        <button class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-black text-white hover:bg-blue-800 sm:w-auto" type="button" @click="loadList(true)">
-          <Search class="h-4 w-4" />
-          {{ copy.search }}
-        </button>
-      </div>
-    </section>
-
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 md:px-5">
-        <div class="min-w-0">
-          <h2 class="text-xl font-black text-slate-950">{{ copy.listTitle }}</h2>
-          <p class="mt-1 text-sm font-medium text-slate-500">{{ copy.listDescription }}</p>
-        </div>
-        <span class="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-sm font-black text-slate-600">{{ copy.total(total) }}</span>
-      </div>
-
-      <div v-if="missingRequiredFilters.length" class="px-6 py-14 text-center text-sm font-bold text-amber-700">
-        {{ copy.requiredPrefix }} {{ missingRequiredFilterLabels.join(", ") }}
-      </div>
-      <div v-else-if="loading" class="px-6 py-14 text-center text-sm font-bold text-slate-500">{{ copy.loading }}</div>
-      <div v-else-if="!items.length" class="px-6 py-14 text-center text-sm font-bold text-slate-500">{{ copy.empty }}</div>
-      <div v-else>
-        <div class="grid grid-cols-[minmax(0,1fr)_96px] gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 text-xs font-black text-slate-500 md:grid-cols-[minmax(0,1fr)_112px] md:gap-4 md:px-5">
-          <span>{{ copy.record }}</span>
-          <span class="text-right">{{ copy.operation }}</span>
-        </div>
-        <button
-          v-for="item in items"
-          :key="getItemID(item) || stringify(item)"
-          class="grid w-full gap-3 border-b border-slate-100 p-4 text-left transition last:border-b-0 hover:bg-slate-50 md:grid-cols-[minmax(0,1fr)_112px] md:items-center md:gap-4 md:p-5"
-          :class="getItemID(item) === getItemID(selected) ? 'bg-sky-50' : ''"
-          @click="openItem(item)"
-        >
-          <span class="min-w-0">
-            <span class="block break-words font-black text-slate-950">{{ getTitle(item) }}</span>
-            <span class="mt-1 block break-all text-xs font-bold text-blue-700">{{ getItemID(item) || "-" }}</span>
-            <span class="mt-1 block break-words text-xs font-semibold text-slate-500">{{ getSubtitle(item) || "-" }}</span>
-          </span>
-          <span class="inline-flex items-center justify-center rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 md:justify-self-end md:border-0 md:bg-transparent md:px-0 md:py-0 md:text-right">{{ copy.viewDetail }}</span>
-        </button>
-      </div>
-
-      <div class="flex items-center justify-end gap-3 border-t border-slate-200 px-4 py-4 md:px-5">
-        <div class="flex w-full gap-2 md:w-auto">
-          <button class="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold disabled:opacity-40 md:flex-none" :disabled="page <= 1 && offset <= 0" @click="previousPage">
-            {{ copy.previous }}
-          </button>
-          <button class="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold md:flex-none" :disabled="items.length < pageSize" @click="nextPage">
-            {{ copy.next }}
-          </button>
-        </div>
-      </div>
-    </section>
-
     <Teleport to="body">
-      <div v-if="showDetailModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-0 md:p-6">
-        <div class="flex h-full max-h-none w-full max-w-6xl flex-col overflow-hidden rounded-none bg-white shadow-2xl md:h-auto md:max-h-[88vh] md:rounded-3xl">
-          <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 md:px-6 md:py-5">
-            <div class="min-w-0">
-              <h2 class="text-xl font-black text-slate-950 md:text-2xl">{{ copy.detailTitle }}</h2>
-              <p class="mt-1 break-all text-xs font-bold text-blue-700">{{ getItemID(selected) || "-" }}</p>
-            </div>
-            <button class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-xl leading-none text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900" type="button" :aria-label="copy.close" @click="closeDetailModal">
-              ×
-            </button>
-          </div>
-
-          <div class="min-h-0 flex-1 overflow-auto p-4 md:p-6">
-            <div v-if="activeModule.actions?.length && selected" class="mb-5 flex flex-wrap justify-end gap-2">
-              <template v-for="action in activeModule.actions" :key="action.key">
+      <Transition name="fade">
+        <div v-if="showDetailModal" class="ui-modal-mask">
+          <Transition name="pop" appear>
+            <div class="ui-modal-panel max-w-4xl" role="dialog" aria-modal="true">
+              <div class="ui-modal-head">
+                <div class="min-w-0">
+                  <h2 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h2>
+                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ getItemID(selected) || "-" }}</p>
+                </div>
                 <button
-                  v-if="!action.showIf || action.showIf(selected)"
-                  class="inline-flex h-10 w-full items-center justify-center rounded-xl border border-slate-300 px-4 text-sm font-black hover:border-slate-500 disabled:opacity-50 md:w-auto"
-                  :disabled="!!actionLoading"
-                  @click="runAction(action)"
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  type="button"
+                  :aria-label="copy.close"
+                  @click="closeDetailModal"
                 >
-                  {{ actionLoading === action.key ? copy.processing : action.label }}
+                  <X class="h-4 w-4" />
                 </button>
-              </template>
-            </div>
+              </div>
 
-            <div v-if="detailNotice" class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800">
-              {{ detailNotice }}
-            </div>
-            <div v-if="detailLoading" class="mt-10 text-center text-sm font-bold text-slate-500">{{ copy.loading }}</div>
-            <div v-else class="mt-6 space-y-5">
-              <div v-if="structuredDetailSections.length" class="space-y-4">
-                <section
-                  v-for="section in structuredDetailSections"
-                  :key="section.key"
-                  class="rounded-2xl border border-slate-200 bg-white p-4"
-                >
-                  <h3 class="text-sm font-black text-slate-950">{{ section.title }}</h3>
-                  <dl class="mt-3 grid gap-3 md:grid-cols-2">
-                    <div
-                      v-for="entry in section.entries"
-                      :key="entry.key"
-                      class="rounded-xl bg-slate-50 px-3 py-2"
-                      :class="entry.key.endsWith('_json') || entry.key === 'message_payload' ? 'md:col-span-2' : ''"
+              <div class="ui-modal-body">
+                <div v-if="activeModule.actions?.length && selected" class="mb-4 flex flex-wrap justify-end gap-2">
+                  <template v-for="action in activeModule.actions" :key="action.key">
+                    <button
+                      v-if="!action.showIf || action.showIf(selected)"
+                      class="w-full md:w-auto"
+                      :class="actionButtonClass(action.key)"
+                      type="button"
+                      :disabled="!!actionLoading"
+                      @click="runAction(action)"
                     >
-                      <dt class="text-xs font-black text-slate-500">{{ entry.label }}</dt>
-                      <dd
-                        class="mt-1 whitespace-pre-wrap break-words text-sm font-bold text-slate-900"
-                        :class="entry.mono ? 'font-mono text-xs leading-relaxed' : ''"
-                      >
-                        {{ entry.value }}
-                      </dd>
-                    </div>
-                  </dl>
-                </section>
-              </div>
-              <div>
-                <h3 v-if="structuredDetailSections.length" class="mb-3 text-sm font-black text-slate-700">{{ copy.rawJson }}</h3>
-                <pre class="max-h-[60vh] overflow-auto rounded-2xl bg-slate-950 p-4 text-xs font-semibold leading-relaxed text-slate-100 md:max-h-[64vh] md:p-5">{{ stringify(detail || selected || {}) }}</pre>
+                      <Loader2 v-if="actionLoading === action.key" class="h-4 w-4 animate-spin" />
+                      {{ actionLoading === action.key ? copy.processing : action.label }}
+                    </button>
+                  </template>
+                </div>
+
+                <div v-if="detailNotice" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                  {{ detailNotice }}
+                </div>
+                <div v-if="detailLoading" class="flex items-center justify-center gap-2 py-12 text-sm text-slate-400">
+                  <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+                  {{ copy.loading }}
+                </div>
+                <div v-else class="space-y-4">
+                  <div v-if="structuredDetailSections.length" class="space-y-4">
+                    <section
+                      v-for="section in structuredDetailSections"
+                      :key="section.key"
+                      class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5"
+                    >
+                      <h3 class="text-sm font-semibold text-ink">{{ section.title }}</h3>
+                      <dl class="mt-3 grid gap-x-6 gap-y-3 md:grid-cols-2">
+                        <div
+                          v-for="entry in section.entries"
+                          :key="entry.key"
+                          class="min-w-0"
+                          :class="entry.key.endsWith('_json') || entry.key === 'message_payload' ? 'md:col-span-2' : ''"
+                        >
+                          <dt class="ui-label">{{ entry.label }}</dt>
+                          <dd
+                            class="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700"
+                            :class="entry.mono ? 'tnum font-mono text-xs leading-relaxed text-slate-600' : ''"
+                          >
+                            {{ entry.value }}
+                          </dd>
+                        </div>
+                      </dl>
+                    </section>
+                  </div>
+                  <div>
+                    <h3 v-if="structuredDetailSections.length" class="mb-2 text-sm font-semibold text-ink">{{ copy.rawJson }}</h3>
+                    <pre class="dark-scroll max-h-[60vh] overflow-auto rounded-lg bg-sidebar p-4 text-xs leading-relaxed text-slate-100 md:max-h-[64vh] md:p-5">{{ stringify(detail || selected || {}) }}</pre>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          </Transition>
         </div>
-      </div>
+      </Transition>
     </Teleport>
-  </section>
+  </main>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, List, Loader2, Plus, RefreshCw, Send, X } from "lucide-vue-next"
+import { FileText, List, Loader2, MessageSquare, Plus, RefreshCw, Send, Users, X } from "lucide-vue-next"
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
 import ReadonlyField from "@/components/ReadonlyField.vue"
@@ -422,136 +422,143 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="mx-auto flex min-h-screen w-full max-w-[1580px] flex-col gap-5 px-4 py-5 md:gap-6 md:px-8 md:py-8">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-black tracking-tight md:text-4xl">{{ copy.title }}</h1>
-        <p class="mt-2 text-slate-600">{{ copy.subtitle }}</p>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <button class="inline-flex h-10 items-center gap-2 rounded-xl border bg-white px-4 text-sm font-bold shadow-sm" type="button" @click="loadUsers">
-          <RefreshCw class="h-4 w-4" :class="usersLoading ? 'animate-spin' : ''" />
-          {{ copy.refreshUsers }}
-        </button>
-        <button class="inline-flex h-10 items-center gap-2 rounded-xl border bg-white px-4 text-sm font-bold shadow-sm" type="button" @click="loadTemplates">
-          <RefreshCw class="h-4 w-4" :class="templatesLoading ? 'animate-spin' : ''" />
-          {{ copy.refreshTemplates }}
-        </button>
+  <main class="min-h-screen">
+    <!-- 粘性紧凑顶栏 -->
+    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div class="flex h-14 items-center gap-3 pl-14 pr-4 md:pl-6 md:pr-6">
+        <h1 class="shrink-0 text-lg font-semibold tracking-tight text-ink" :title="copy.subtitle">{{ copy.title }}</h1>
+        <p class="hidden min-w-0 truncate text-xs text-slate-400 lg:block">{{ copy.subtitle }}</p>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <button class="ui-btn ui-btn-secondary px-2.5 sm:px-3.5" type="button" @click="loadUsers">
+            <RefreshCw class="h-4 w-4" :class="usersLoading ? 'animate-spin' : ''" />
+            <span class="hidden sm:inline">{{ copy.refreshUsers }}</span>
+          </button>
+          <button class="ui-btn ui-btn-secondary px-2.5 sm:px-3.5" type="button" @click="loadTemplates">
+            <RefreshCw class="h-4 w-4" :class="templatesLoading ? 'animate-spin' : ''" />
+            <span class="hidden sm:inline">{{ copy.refreshTemplates }}</span>
+          </button>
+        </div>
       </div>
     </header>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm md:rounded-3xl">
-      <div class="grid grid-cols-3 gap-2 md:flex md:flex-wrap md:gap-3">
+    <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
+      <!-- Tabs 分段控件 -->
+      <div class="ui-tabs mb-4 max-w-full flex-wrap" role="tablist">
         <button
           v-for="tab in tabs"
           :key="tab.key"
-          class="min-h-16 rounded-2xl border px-2 py-2 text-center transition md:min-h-12 md:flex-none md:min-w-48 md:px-4 md:py-3 md:text-left"
-          :class="activeTab === tab.key ? 'border-sky-200 bg-sky-50 shadow-sm' : 'border-slate-100 hover:bg-slate-50'"
+          class="ui-tab"
+          :class="activeTab === tab.key ? 'ui-tab-active' : ''"
           type="button"
+          role="tab"
+          :aria-selected="activeTab === tab.key"
           @click="activeTab = tab.key"
         >
-          <div class="flex h-full items-center justify-center md:justify-between">
-            <span class="inline-flex flex-col items-center justify-center gap-1 whitespace-nowrap text-xs font-black leading-4 md:flex-row md:gap-2 md:text-base">
-              <component :is="tab.icon" class="h-4 w-4" />
-              {{ tab.label }}
-            </span>
-            
-          </div>
+          <component :is="tab.icon" class="h-4 w-4" />
+          {{ tab.label }}
+          <span v-if="tab.count" class="tnum rounded bg-slate-200/70 px-1.5 text-[11px] text-slate-500">{{ tab.count }}</span>
         </button>
       </div>
-    </section>
 
-    <div>
-
-      <main class="min-w-0">
-        <section v-if="activeTab === 'send'" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
-          <h2 class="text-xl font-black">{{ copy.send.title }}</h2>
-          <div class="mt-6 grid gap-6 lg:grid-cols-[1fr_1fr]">
-            <div>
-              <div class="mb-2 flex items-center justify-between">
-                <label class="font-bold">{{ copy.send.recipients }}</label>
-                <div class="flex gap-3 text-sm">
-                  <button class="font-bold text-blue-700" type="button" @click="selectedUserIds = users.map(userId).filter(Boolean)">{{ copy.send.selectAll }}</button>
-                  <button class="font-bold text-slate-500" type="button" @click="selectedUserIds = []">{{ copy.send.clear }}</button>
-                </div>
+      <!-- 发送站内信 -->
+      <section v-if="activeTab === 'send'" class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <h2 class="text-[15px] font-semibold text-ink">{{ copy.send.title }}</h2>
+        </div>
+        <div class="grid gap-6 p-4 md:p-5 lg:grid-cols-2">
+          <div>
+            <div class="mb-1.5 flex items-center justify-between gap-3">
+              <span class="ui-label">{{ copy.send.recipients }}</span>
+              <div class="flex items-center gap-3">
+                <button class="text-xs font-medium text-accent-700 transition-colors duration-150 hover:text-accent-600" type="button" @click="selectedUserIds = users.map(userId).filter(Boolean)">{{ copy.send.selectAll }}</button>
+                <button class="text-xs font-medium text-slate-500 transition-colors duration-150 hover:text-slate-700" type="button" @click="selectedUserIds = []">{{ copy.send.clear }}</button>
               </div>
-              <div class="max-h-[360px] overflow-y-auto rounded-2xl border border-slate-200 p-3 md:max-h-[520px]">
-                <label v-for="user in users" :key="userId(user)" class="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-slate-50">
-                  <input v-model="selectedUserIds" class="h-4 w-4" type="checkbox" :value="userId(user)" />
-                  <span class="font-semibold">{{ userLabel(user) }}</span>
-                  <span class="break-all text-xs text-slate-400">{{ userId(user) }}</span>
-                </label>
-                <div v-if="!users.length" class="p-6 text-center text-slate-500">{{ copy.send.noUsers }}</div>
+            </div>
+            <div class="max-h-[360px] overflow-y-auto rounded-lg p-1.5 ring-1 ring-slate-200 ring-inset md:max-h-[520px]">
+              <label v-for="user in users" :key="userId(user)" class="flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors duration-150 hover:bg-slate-50">
+                <input v-model="selectedUserIds" class="h-4 w-4 shrink-0 accent-accent-600" type="checkbox" :value="userId(user)" />
+                <span class="min-w-0 truncate text-sm font-medium text-ink">{{ userLabel(user) }}</span>
+                <span class="tnum break-all text-xs text-slate-400">{{ userId(user) }}</span>
+              </label>
+              <div v-if="!users.length" class="ui-empty">
+                <div class="ui-empty-icon"><Users class="h-5 w-5" /></div>
+                <p class="text-sm font-medium text-slate-600">{{ copy.send.noUsers }}</p>
               </div>
-              <p class="mt-2 text-sm text-slate-500">{{ copy.send.selectedUsers(selectedUserIds.length) }}</p>
             </div>
-
-            <div class="space-y-4">
-              <label class="block">
-                <span class="font-bold">{{ copy.send.template }}</span>
-                <select v-model="templatePath" class="mt-2 h-11 w-full rounded-xl border border-slate-200 px-4">
-                  <option value="">{{ copy.send.selectTemplate }}</option>
-                  <option v-for="template in templates" :key="pathOf(template)" :value="pathOf(template)">
-                    {{ titleOf(template) }} ({{ pathOf(template) }})
-                  </option>
-                </select>
-              </label>
-
-              <label class="block">
-                <span class="font-bold">{{ copy.send.messageType }}</span>
-                <select v-model.number="msgType" class="mt-2 h-11 w-full rounded-xl border border-slate-200 px-4">
-                  <option :value="1">{{ copy.send.messageTypes.system }}</option>
-                  <option :value="2">{{ copy.send.messageTypes.announcement }}</option>
-                  <option :value="3">{{ copy.send.messageTypes.marketing }}</option>
-                  <option :value="4">{{ copy.send.messageTypes.payment }}</option>
-                  <option :value="5">{{ copy.send.messageTypes.other }}</option>
-                </select>
-              </label>
-
-              <label class="block">
-                <span class="font-bold">{{ copy.send.payload }}</span>
-                <textarea v-model="payload" class="mt-2 min-h-52 w-full rounded-xl border border-slate-200 p-4 font-mono text-sm" />
-              </label>
-
-              <button class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50 sm:w-auto" :disabled="sending" type="button" @click="sendMessage">
-                <Loader2 v-if="sending" class="h-4 w-4 animate-spin" />
-                <Send v-else class="h-4 w-4" />
-                {{ sending ? copy.send.sending : copy.send.sendButton }}
-              </button>
-            </div>
+            <p class="tnum mt-2 text-xs text-slate-400">{{ copy.send.selectedUsers(selectedUserIds.length) }}</p>
           </div>
-        </section>
 
-        <section v-else-if="activeTab === 'sent'" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:rounded-3xl">
-          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 p-4 md:p-5">
+          <div class="space-y-4">
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.send.template }}</span>
+              <select v-model="templatePath" class="ui-input">
+                <option value="">{{ copy.send.selectTemplate }}</option>
+                <option v-for="template in templates" :key="pathOf(template)" :value="pathOf(template)">
+                  {{ titleOf(template) }} ({{ pathOf(template) }})
+                </option>
+              </select>
+            </label>
+
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.send.messageType }}</span>
+              <select v-model.number="msgType" class="ui-input">
+                <option :value="1">{{ copy.send.messageTypes.system }}</option>
+                <option :value="2">{{ copy.send.messageTypes.announcement }}</option>
+                <option :value="3">{{ copy.send.messageTypes.marketing }}</option>
+                <option :value="4">{{ copy.send.messageTypes.payment }}</option>
+                <option :value="5">{{ copy.send.messageTypes.other }}</option>
+              </select>
+            </label>
+
+            <label class="grid gap-1.5">
+              <span class="ui-label">{{ copy.send.payload }}</span>
+              <textarea v-model="payload" class="ui-textarea min-h-52 font-mono" />
+            </label>
+
+            <button class="ui-btn ui-btn-primary w-full sm:w-auto" :disabled="sending" type="button" @click="sendMessage">
+              <Loader2 v-if="sending" class="h-4 w-4 animate-spin" />
+              <Send v-else class="h-4 w-4" />
+              {{ sending ? copy.send.sending : copy.send.sendButton }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 发送记录 -->
+      <section v-else-if="activeTab === 'sent'" class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
-              <h2 class="text-xl font-black">{{ copy.sent.title }}</h2>
-              
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.sent.title }}</h2>
+              <p class="tnum mt-0.5 text-xs text-slate-400">{{ copy.sent.summary(pageSize, total) }}</p>
             </div>
-            <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-              <span class="rounded-full bg-slate-100 px-3 py-1 text-sm font-black text-slate-600">{{ copy.sent.totalText(total) }}</span>
-              <select v-model="statusFilter" class="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-4 text-sm sm:flex-none">
-              <option value="">{{ copy.sent.allStatus }}</option>
-              <option value="1">{{ copy.sent.unread }}</option>
-              <option value="2">{{ copy.sent.read }}</option>
-            </select>
+            <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <span class="tnum rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.sent.totalText(total) }}</span>
+              <select v-model="statusFilter" class="ui-input sm:w-44">
+                <option value="">{{ copy.sent.allStatus }}</option>
+                <option value="1">{{ copy.sent.unread }}</option>
+                <option value="2">{{ copy.sent.read }}</option>
+              </select>
             </div>
           </div>
-          <div class="hidden grid-cols-[minmax(0,1fr)_180px_112px] gap-5 border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-black text-slate-500 md:grid">
-            <span>{{ copy.sent.columns.message }}</span>
-            <span class="text-right">{{ copy.sent.columns.time }}</span>
-            <span class="text-right">{{ copy.sent.columns.action }}</span>
-          </div>
-          <div v-if="messagesLoading" class="p-8 text-center text-slate-500 md:p-12">
-            <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
+        </div>
+
+        <!-- 移动端卡片列表 -->
+        <div class="md:hidden">
+          <div v-if="messagesLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+            <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
             {{ copy.sent.loading }}
           </div>
-          <div v-else-if="messages.length" class="divide-y divide-slate-100">
-            <div
+          <div v-else-if="!messages.length" class="ui-empty">
+            <div class="ui-empty-icon"><MessageSquare class="h-5 w-5" /></div>
+            <p class="text-sm font-medium text-slate-600">{{ copy.sent.empty }}</p>
+          </div>
+          <div v-else class="divide-y divide-slate-100">
+            <article
               v-for="message in messages"
               :key="messageId(message)"
-              class="flex cursor-pointer flex-col gap-3 px-4 py-4 transition hover:bg-sky-50 md:grid md:grid-cols-[minmax(0,1fr)_180px_112px] md:items-center md:gap-5 md:px-5"
-              :class="messageId(selectedMessage) === messageId(message) ? 'bg-sky-50' : ''"
+              class="cursor-pointer px-4 py-4 transition-colors duration-150"
+              :class="messageId(selectedMessage) === messageId(message) ? 'bg-accent-50/60' : ''"
               role="button"
               tabindex="0"
               @click="openMessage(message)"
@@ -559,212 +566,338 @@ onMounted(async () => {
               @keydown.space.prevent="openMessage(message)"
             >
               <div class="min-w-0">
-                <div class="break-words font-black text-slate-950 md:truncate">{{ pickFirst(message, ["title", "subject", "template_path", "message_id"]) || copy.defaults.message }}</div>
-                <div class="mt-1 break-all text-xs font-semibold text-slate-500">{{ copy.sent.idPrefix }}{{ messageId(message) || "-" }}</div>
+                <div class="break-words text-sm font-medium text-ink">{{ pickFirst(message, ["title", "subject", "template_path", "message_id"]) || copy.defaults.message }}</div>
+                <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.sent.idPrefix }}{{ messageId(message) || "-" }}</div>
               </div>
-              <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 md:block md:rounded-none md:bg-transparent md:p-0">
-                <span class="text-xs font-black text-slate-400 md:hidden">{{ copy.sent.columns.time }}</span>
-                <span class="text-right text-sm font-semibold text-slate-500">{{ formatDate(String(pickFirst(message, ["created_at", "sent_at", "updated_at"]) || "")) }}</span>
+              <div class="mt-3 divide-y divide-slate-100 text-sm">
+                <div class="flex items-start justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.sent.columns.time }}</span>
+                  <span class="tnum text-right text-slate-700">{{ formatDate(String(pickFirst(message, ["created_at", "sent_at", "updated_at"]) || "")) }}</span>
+                </div>
               </div>
-              <div class="text-right">
-                <button
-                  class="inline-flex w-full items-center justify-center rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 transition hover:underline md:w-auto md:border-0 md:bg-transparent md:px-0 md:py-0"
-                  type="button"
-                  @click.stop="openMessage(message)"
-                >
-                  {{ copy.sent.viewDetails }}
-                </button>
-              </div>
-            </div>
+              <button class="ui-btn ui-btn-secondary mt-3 w-full" type="button" @click.stop="openMessage(message)">
+                {{ copy.sent.viewDetails }}
+              </button>
+            </article>
           </div>
-          <div v-else class="p-8 text-center text-slate-500 md:p-12">{{ copy.sent.empty }}</div>
-          <div class="flex flex-col items-stretch justify-between gap-3 border-t border-slate-200 p-4 sm:flex-row sm:items-center md:p-5">
-            <span class="text-center text-sm font-bold text-slate-500 sm:text-left">{{ copy.sent.pageText(messagePage, totalPages) }}</span>
-            <div class="flex flex-col gap-3 sm:flex-row">
-              <button class="rounded-xl border px-4 py-2 font-bold disabled:opacity-40" type="button" :disabled="messagePage <= 1" @click="messagePage--">{{ copy.sent.prev }}</button>
-              <button class="rounded-xl border px-4 py-2 font-bold disabled:opacity-40" type="button" :disabled="!messageHasMore" @click="messagePage++">{{ copy.sent.next }}</button>
-            </div>
-          </div>
-        </section>
+        </div>
 
-        <section v-else class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:rounded-3xl">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 md:p-5">
+        <!-- 桌面端表格 -->
+        <div class="hidden overflow-x-auto md:block">
+          <table class="w-full min-w-[720px] text-left text-sm">
+            <thead class="ui-table-head">
+              <tr>
+                <th class="ui-th">{{ copy.sent.columns.message }}</th>
+                <th class="ui-th tnum w-44 whitespace-nowrap">{{ copy.sent.columns.time }}</th>
+                <th class="ui-th w-28 whitespace-nowrap text-right">{{ copy.sent.columns.action }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-if="messagesLoading">
+                <td colspan="3" class="px-4 py-12 text-center text-sm text-slate-400">
+                  <Loader2 class="mr-2 inline h-4 w-4 animate-spin text-accent-500" />
+                  {{ copy.sent.loading }}
+                </td>
+              </tr>
+              <tr v-else-if="!messages.length">
+                <td colspan="3">
+                  <div class="ui-empty">
+                    <div class="ui-empty-icon"><MessageSquare class="h-5 w-5" /></div>
+                    <p class="text-sm font-medium text-slate-600">{{ copy.sent.empty }}</p>
+                  </div>
+                </td>
+              </tr>
+              <template v-else>
+                <tr
+                  v-for="message in messages"
+                  :key="messageId(message)"
+                  class="cursor-pointer transition-colors duration-150 hover:bg-slate-50"
+                  :class="messageId(selectedMessage) === messageId(message) ? 'bg-accent-50/60' : ''"
+                  role="button"
+                  tabindex="0"
+                  @click="openMessage(message)"
+                  @keydown.enter.prevent="openMessage(message)"
+                  @keydown.space.prevent="openMessage(message)"
+                >
+                  <td class="ui-td">
+                    <div class="break-words font-medium text-ink">{{ pickFirst(message, ["title", "subject", "template_path", "message_id"]) || copy.defaults.message }}</div>
+                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.sent.idPrefix }}{{ messageId(message) || "-" }}</div>
+                  </td>
+                  <td class="ui-td tnum whitespace-nowrap text-slate-600">{{ formatDate(String(pickFirst(message, ["created_at", "sent_at", "updated_at"]) || "")) }}</td>
+                  <td class="ui-td text-right">
+                    <button class="ui-btn ui-btn-secondary" type="button" @click.stop="openMessage(message)">{{ copy.sent.viewDetails }}</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 分页条 -->
+        <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:justify-end md:px-5">
+          <span class="tnum text-xs text-slate-400">{{ copy.sent.pageText(messagePage, totalPages) }}</span>
+          <div class="flex items-center gap-2">
+            <button class="ui-page-btn" type="button" :disabled="messagePage <= 1" @click="messagePage--">{{ copy.sent.prev }}</button>
+            <button class="ui-page-btn" type="button" :disabled="!messageHasMore" @click="messagePage++">{{ copy.sent.next }}</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 模板管理 -->
+      <section v-else class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
-              <h2 class="text-xl font-black">{{ copy.templates.listTitle }}</h2>
-              
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.templates.listTitle }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ copy.templates.listDescription }}</p>
             </div>
-            <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-              <span class="rounded-full bg-slate-100 px-3 py-1 text-sm font-black text-slate-600">{{ copy.templates.totalText(totalTemplates || templates.length) }}</span>
-              <button class="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-bold text-white shadow-sm sm:flex-none" type="button" @click="startTemplateCreate">
-              <Plus class="h-4 w-4" />
-              {{ copy.templates.createTitle }}
-            </button>
+            <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <span class="tnum rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.templates.totalText(totalTemplates || templates.length) }}</span>
+              <button class="ui-btn ui-btn-primary flex-1 sm:flex-none" type="button" @click="startTemplateCreate">
+                <Plus class="h-4 w-4" />
+                {{ copy.templates.createTitle }}
+              </button>
+            </div>
           </div>
-          </div>
-          <div class="hidden grid-cols-[minmax(0,1fr)_140px_180px_160px] gap-5 border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-black text-slate-500 md:grid">
-            <span>{{ copy.templates.columns.template }}</span>
-            <span class="text-center">{{ copy.templates.columns.version }}</span>
-            <span class="text-right">{{ copy.templates.columns.updatedAt }}</span>
-            <span class="text-right">{{ copy.templates.columns.action }}</span>
-          </div>
-          <div v-if="templatesLoading" class="p-8 text-center text-slate-500 md:p-12">
-            <Loader2 class="mx-auto mb-2 h-6 w-6 animate-spin" />
+        </div>
+
+        <!-- 移动端卡片列表 -->
+        <div class="md:hidden">
+          <div v-if="templatesLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+            <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
             {{ copy.templates.loading }}
           </div>
-          <div v-else-if="templates.length" class="divide-y divide-slate-100">
-            <div
+          <div v-else-if="!templates.length" class="ui-empty">
+            <div class="ui-empty-icon"><FileText class="h-5 w-5" /></div>
+            <p class="text-sm font-medium text-slate-600">{{ copy.templates.empty }}</p>
+          </div>
+          <div v-else class="divide-y divide-slate-100">
+            <article
               v-for="template in templates"
               :key="pathOf(template)"
-              class="flex flex-col gap-3 px-4 py-4 transition hover:bg-slate-50 md:grid md:grid-cols-[minmax(0,1fr)_140px_180px_160px] md:items-center md:gap-5 md:px-5"
-              :class="pathOf(selectedTemplate) === pathOf(template) ? 'bg-sky-50' : ''"
+              class="px-4 py-4 transition-colors duration-150"
+              :class="pathOf(selectedTemplate) === pathOf(template) ? 'bg-accent-50/60' : ''"
             >
-              <div class="min-w-0">
-                <div class="break-words font-black text-slate-950 md:truncate">{{ titleOf(template) }}</div>
-                <div class="mt-1 break-all text-sm font-semibold text-slate-500">{{ pathOf(template) }}</div>
-                <div v-if="template.description" class="mt-1 break-words text-xs font-semibold text-slate-400 md:truncate">{{ template.description }}</div>
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="break-words text-sm font-medium text-ink">{{ titleOf(template) }}</div>
+                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ pathOf(template) }}</div>
+                  <div v-if="template.description" class="mt-0.5 break-words text-xs text-slate-400">{{ template.description }}</div>
+                </div>
+                <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">v{{ String(template.version || "-") }}</span>
               </div>
-              <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 md:block md:rounded-none md:bg-transparent md:p-0 md:text-center">
-                <span class="text-xs font-black text-slate-400 md:hidden">{{ copy.templates.columns.version }}</span>
-                <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">v{{ String(template.version || "-") }}</span>
+              <div class="mt-3 divide-y divide-slate-100 text-sm">
+                <div class="flex items-start justify-between gap-3 py-2">
+                  <span class="ui-label shrink-0">{{ copy.templates.columns.updatedAt }}</span>
+                  <span class="tnum text-right text-slate-700">{{ formatDate(String(pickFirst(template, ["updated_at", "created_at"]) || "")) }}</span>
+                </div>
               </div>
-              <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 md:block md:rounded-none md:bg-transparent md:p-0">
-                <span class="text-xs font-black text-slate-400 md:hidden">{{ copy.templates.columns.updatedAt }}</span>
-                <span class="text-right text-sm font-semibold text-slate-500">{{ formatDate(String(pickFirst(template, ["updated_at", "created_at"]) || "")) }}</span>
+              <div class="mt-3 grid grid-cols-2 gap-2">
+                <button class="ui-btn ui-btn-secondary w-full" type="button" @click="openTemplateDetail(template)">{{ copy.templates.viewDetails }}</button>
+                <button class="ui-btn ui-btn-secondary w-full" type="button" @click="startTemplateEdit(template)">{{ copy.templates.edit }}</button>
               </div>
-              <div class="flex flex-col justify-end gap-3 sm:flex-row">
-                <button class="inline-flex items-center justify-center rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 transition hover:underline md:border-0 md:bg-transparent md:px-0 md:py-0" type="button" @click="openTemplateDetail(template)">{{ copy.templates.viewDetails }}</button>
-                <button class="inline-flex items-center justify-center rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-600 transition hover:underline md:border-0 md:bg-transparent md:px-0 md:py-0" type="button" @click="startTemplateEdit(template)">{{ copy.templates.edit }}</button>
-              </div>
-            </div>
+            </article>
           </div>
-          <div v-else class="p-8 text-center text-slate-500 md:p-12">{{ copy.templates.empty }}</div>
-          <div class="flex flex-col items-stretch justify-between gap-3 border-t border-slate-200 p-4 sm:flex-row sm:items-center md:p-5">
-            <span class="text-center text-sm font-bold text-slate-500 sm:text-left">{{ copy.sent.pageText(templatePage, templateTotalPages) }}</span>
-            <div class="flex flex-col gap-3 sm:flex-row">
-              <button class="rounded-xl border px-4 py-2 font-bold disabled:opacity-40" type="button" :disabled="templatePage <= 1 || templatesLoading" @click="templatePage--">{{ copy.sent.prev }}</button>
-              <button class="rounded-xl border px-4 py-2 font-bold disabled:opacity-40" type="button" :disabled="!templateHasMore || templatesLoading" @click="templatePage++">{{ copy.sent.next }}</button>
-            </div>
+        </div>
+
+        <!-- 桌面端表格 -->
+        <div class="hidden overflow-x-auto md:block">
+          <table class="w-full min-w-[880px] text-left text-sm">
+            <thead class="ui-table-head">
+              <tr>
+                <th class="ui-th">{{ copy.templates.columns.template }}</th>
+                <th class="ui-th w-24 whitespace-nowrap">{{ copy.templates.columns.version }}</th>
+                <th class="ui-th tnum w-44 whitespace-nowrap">{{ copy.templates.columns.updatedAt }}</th>
+                <th class="ui-th w-52 whitespace-nowrap text-right">{{ copy.templates.columns.action }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-if="templatesLoading">
+                <td colspan="4" class="px-4 py-12 text-center text-sm text-slate-400">
+                  <Loader2 class="mr-2 inline h-4 w-4 animate-spin text-accent-500" />
+                  {{ copy.templates.loading }}
+                </td>
+              </tr>
+              <tr v-else-if="!templates.length">
+                <td colspan="4">
+                  <div class="ui-empty">
+                    <div class="ui-empty-icon"><FileText class="h-5 w-5" /></div>
+                    <p class="text-sm font-medium text-slate-600">{{ copy.templates.empty }}</p>
+                  </div>
+                </td>
+              </tr>
+              <template v-else>
+                <tr
+                  v-for="template in templates"
+                  :key="pathOf(template)"
+                  class="transition-colors duration-150 hover:bg-slate-50"
+                  :class="pathOf(selectedTemplate) === pathOf(template) ? 'bg-accent-50/60' : ''"
+                >
+                  <td class="ui-td">
+                    <div class="break-words font-medium text-ink">{{ titleOf(template) }}</div>
+                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ pathOf(template) }}</div>
+                    <div v-if="template.description" class="mt-0.5 break-words text-xs text-slate-400">{{ template.description }}</div>
+                  </td>
+                  <td class="ui-td whitespace-nowrap">
+                    <span class="tnum rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">v{{ String(template.version || "-") }}</span>
+                  </td>
+                  <td class="ui-td tnum whitespace-nowrap text-slate-600">{{ formatDate(String(pickFirst(template, ["updated_at", "created_at"]) || "")) }}</td>
+                  <td class="ui-td text-right">
+                    <div class="flex items-center justify-end gap-2">
+                      <button class="ui-btn ui-btn-secondary" type="button" @click="openTemplateDetail(template)">{{ copy.templates.viewDetails }}</button>
+                      <button class="ui-btn ui-btn-ghost" type="button" @click="startTemplateEdit(template)">{{ copy.templates.edit }}</button>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 分页条 -->
+        <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:justify-end md:px-5">
+          <span class="tnum text-xs text-slate-400">{{ copy.sent.pageText(templatePage, templateTotalPages) }}</span>
+          <div class="flex items-center gap-2">
+            <button class="ui-page-btn" type="button" :disabled="templatePage <= 1 || templatesLoading" @click="templatePage--">{{ copy.sent.prev }}</button>
+            <button class="ui-page-btn" type="button" :disabled="!templateHasMore || templatesLoading" @click="templatePage++">{{ copy.sent.next }}</button>
           </div>
-        </section>
-      </main>
+        </div>
+      </section>
     </div>
 
+    <!-- 站内信详情弹窗 -->
     <Teleport to="body">
-      <div v-if="messageDetailOpen && selectedMessage" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/50 p-0 md:p-6">
-        <section class="flex h-full max-h-none w-full max-w-[1120px] flex-col overflow-hidden rounded-none bg-white shadow-2xl md:h-auto md:max-h-[88vh] md:rounded-3xl">
-          <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 md:px-6 md:py-5">
-            <div class="min-w-0">
-              <h2 class="break-words text-xl font-black text-slate-950 md:truncate md:text-2xl">{{ copy.sent.detailTitle }}</h2>
-            </div>
-            <button
-              class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900"
-              type="button"
-              :aria-label="copy.sent.close"
-              @click="closeMessageDetail"
-            >
-              <X class="h-5 w-5" />
-            </button>
-          </div>
+      <Transition name="fade">
+        <div v-if="messageDetailOpen && selectedMessage" class="ui-modal-mask p-0 md:p-6">
+          <Transition name="pop" appear>
+            <section class="ui-modal-panel h-full max-h-none w-full max-w-4xl rounded-none md:h-auto md:max-h-[88vh] md:rounded-xl" role="dialog" aria-modal="true">
+              <div class="ui-modal-head">
+                <div class="min-w-0">
+                  <h3 class="break-words text-[15px] font-semibold text-ink">{{ copy.sent.detailTitle }}</h3>
+                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.sent.idPrefix }}{{ messageId(selectedMessage) || "-" }}</p>
+                </div>
+                <button
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  type="button"
+                  :aria-label="copy.sent.close"
+                  @click="closeMessageDetail"
+                >
+                  <X class="h-4 w-4" />
+                </button>
+              </div>
 
-          <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-5">
-            <div class="grid gap-4 md:grid-cols-2">
-              <ReadonlyField
-                v-for="(value, key) in selectedMessageFields"
-                :key="key"
-                :label="messageFieldLabel(String(key))"
-                :value="value"
-                :mono="Array.isArray(value) || (!!value && typeof value === 'object')"
-                :max-height="Array.isArray(value) || (!!value && typeof value === 'object') ? '180px' : undefined"
-              />
-            </div>
-          </div>
-        </section>
-      </div>
+              <div class="ui-modal-body">
+                <div class="grid gap-4 md:grid-cols-2">
+                  <ReadonlyField
+                    v-for="(value, key) in selectedMessageFields"
+                    :key="key"
+                    :label="messageFieldLabel(String(key))"
+                    :value="value"
+                    :mono="Array.isArray(value) || (!!value && typeof value === 'object')"
+                    :max-height="Array.isArray(value) || (!!value && typeof value === 'object') ? '180px' : undefined"
+                  />
+                </div>
+              </div>
+            </section>
+          </Transition>
+        </div>
+      </Transition>
     </Teleport>
 
+    <!-- 模板详情弹窗 -->
     <Teleport to="body">
-      <div v-if="templateDetailOpen && selectedTemplate" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/50 p-0 md:p-6">
-        <section class="flex h-full max-h-none w-full max-w-[1120px] flex-col overflow-hidden rounded-none bg-white shadow-2xl md:h-auto md:max-h-[88vh] md:rounded-3xl">
-          <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 md:px-6 md:py-5">
-            <div class="min-w-0">
-              <h2 class="break-words text-xl font-black text-slate-950 md:truncate md:text-2xl">{{ copy.templates.detailTitle }}</h2>
-              <p class="mt-1 break-all text-sm font-semibold text-slate-500">{{ pathOf(selectedTemplate) }}</p>
-            </div>
-            <button
-              class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900"
-              type="button"
-              :aria-label="copy.sent.close"
-              @click="closeTemplateDetail"
-            >
-              <X class="h-5 w-5" />
-            </button>
-          </div>
+      <Transition name="fade">
+        <div v-if="templateDetailOpen && selectedTemplate" class="ui-modal-mask p-0 md:p-6">
+          <Transition name="pop" appear>
+            <section class="ui-modal-panel h-full max-h-none w-full max-w-4xl rounded-none md:h-auto md:max-h-[88vh] md:rounded-xl" role="dialog" aria-modal="true">
+              <div class="ui-modal-head">
+                <div class="min-w-0">
+                  <h3 class="break-words text-[15px] font-semibold text-ink">{{ copy.templates.detailTitle }}</h3>
+                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ pathOf(selectedTemplate) }}</p>
+                </div>
+                <button
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  type="button"
+                  :aria-label="copy.sent.close"
+                  @click="closeTemplateDetail"
+                >
+                  <X class="h-4 w-4" />
+                </button>
+              </div>
 
-          <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-5">
-            <div class="grid gap-4 md:grid-cols-2">
-              <ReadonlyField
-                v-for="(value, key) in selectedTemplateFields"
-                :key="key"
-                :label="templateFieldLabel(String(key))"
-                :value="templateFieldValue(String(key), value)"
-                :mono="Array.isArray(value) || (!!value && typeof value === 'object')"
-                :max-height="Array.isArray(value) || (!!value && typeof value === 'object') ? '180px' : undefined"
-              />
-            </div>
-          </div>
-        </section>
-      </div>
+              <div class="ui-modal-body">
+                <div class="grid gap-4 md:grid-cols-2">
+                  <ReadonlyField
+                    v-for="(value, key) in selectedTemplateFields"
+                    :key="key"
+                    :label="templateFieldLabel(String(key))"
+                    :value="templateFieldValue(String(key), value)"
+                    :mono="Array.isArray(value) || (!!value && typeof value === 'object')"
+                    :max-height="Array.isArray(value) || (!!value && typeof value === 'object') ? '180px' : undefined"
+                  />
+                </div>
+              </div>
+            </section>
+          </Transition>
+        </div>
+      </Transition>
     </Teleport>
 
+    <!-- 模板编辑弹窗 -->
     <Teleport to="body">
-      <div v-if="templateEditOpen" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/50 p-0 md:p-6">
-        <form class="flex h-full max-h-none w-full max-w-[920px] flex-col overflow-hidden rounded-none bg-white shadow-2xl md:h-auto md:max-h-[88vh] md:rounded-3xl" @submit.prevent="saveTemplate">
-          <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 md:px-6 md:py-5">
-            <div class="min-w-0">
-              <h2 class="break-words text-xl font-black text-slate-950 md:truncate md:text-2xl">{{ editingTemplatePath ? copy.templates.editTitle : copy.templates.createTitle }}</h2>
-              <p v-if="editingTemplatePath" class="mt-1 break-all text-sm font-semibold text-slate-500">{{ formPath }}</p>
-            </div>
-            <button
-              class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900"
-              type="button"
-              :aria-label="copy.sent.close"
-              @click="closeTemplateEdit"
-            >
-              <X class="h-5 w-5" />
-            </button>
-          </div>
+      <Transition name="fade">
+        <div v-if="templateEditOpen" class="ui-modal-mask p-0 md:p-6">
+          <Transition name="pop" appear>
+            <form class="ui-modal-panel h-full max-h-none w-full max-w-2xl rounded-none md:h-auto md:max-h-[88vh] md:rounded-xl" role="dialog" aria-modal="true" @submit.prevent="saveTemplate">
+              <div class="ui-modal-head">
+                <div class="min-w-0">
+                  <h3 class="break-words text-[15px] font-semibold text-ink">{{ editingTemplatePath ? copy.templates.editTitle : copy.templates.createTitle }}</h3>
+                  <p v-if="editingTemplatePath" class="tnum mt-0.5 break-all text-xs text-slate-400">{{ formPath }}</p>
+                </div>
+                <button
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  type="button"
+                  :aria-label="copy.sent.close"
+                  @click="closeTemplateEdit"
+                >
+                  <X class="h-4 w-4" />
+                </button>
+              </div>
 
-          <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 md:p-5">
-            <label class="block">
-              <span class="text-sm font-bold"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.templates.path }}</span>
-              <input v-model="formPath" class="mt-2 h-11 w-full rounded-xl border border-slate-200 px-4 disabled:bg-slate-100" :disabled="!!editingTemplatePath" />
-            </label>
-            <label class="block">
-              <span class="text-sm font-bold"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.templates.titleTemplate }}</span>
-              <input ref="templateTitleInputRef" v-model="formTitle" class="mt-2 h-11 w-full rounded-xl border border-slate-200 px-4" />
-            </label>
-            <label class="block">
-              <span class="text-sm font-bold"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.templates.contentTemplate }}</span>
-              <textarea v-model="formContent" class="mt-2 min-h-56 w-full rounded-xl border border-slate-200 p-4" />
-            </label>
-            <label class="block">
-              <span class="text-sm font-bold">{{ copy.templates.description }}</span>
-              <textarea v-model="formDescription" class="mt-2 min-h-24 w-full rounded-xl border border-slate-200 p-4" />
-            </label>
-            <label class="block">
-              <span class="text-sm font-bold">{{ copy.templates.parameterSchema }}</span>
-              <textarea v-model="formParameterSchema" class="mt-2 min-h-32 w-full rounded-xl border border-slate-200 p-4 font-mono text-sm" />
-            </label>
-          </div>
+              <div class="ui-modal-body space-y-4">
+                <label class="grid gap-1.5">
+                  <span class="ui-label"><span class="mr-1 text-red-600" aria-hidden="true">*</span>{{ copy.templates.path }}</span>
+                  <input v-model="formPath" class="ui-input" :disabled="!!editingTemplatePath" />
+                </label>
+                <label class="grid gap-1.5">
+                  <span class="ui-label"><span class="mr-1 text-red-600" aria-hidden="true">*</span>{{ copy.templates.titleTemplate }}</span>
+                  <input ref="templateTitleInputRef" v-model="formTitle" class="ui-input" />
+                </label>
+                <label class="grid gap-1.5">
+                  <span class="ui-label"><span class="mr-1 text-red-600" aria-hidden="true">*</span>{{ copy.templates.contentTemplate }}</span>
+                  <textarea v-model="formContent" class="ui-textarea min-h-56" />
+                </label>
+                <label class="grid gap-1.5">
+                  <span class="ui-label">{{ copy.templates.description }}</span>
+                  <textarea v-model="formDescription" class="ui-textarea min-h-24" />
+                </label>
+                <label class="grid gap-1.5">
+                  <span class="ui-label">{{ copy.templates.parameterSchema }}</span>
+                  <textarea v-model="formParameterSchema" class="ui-textarea min-h-32 font-mono" />
+                </label>
+              </div>
 
-          <div class="flex flex-col items-stretch justify-end gap-3 border-t border-slate-200 px-4 py-4 sm:flex-row sm:items-center md:px-6 md:py-5">
-            <button class="inline-flex h-11 min-w-[96px] items-center justify-center rounded-xl border px-5 font-bold" type="button" @click="closeTemplateEdit">{{ copy.templates.cancel }}</button>
-            <button class="inline-flex h-11 min-w-[120px] items-center justify-center rounded-xl bg-blue-700 px-5 font-bold text-white shadow-sm disabled:opacity-50" :disabled="templateSaving" type="submit">
-              {{ templateSaving ? copy.templates.saving : copy.templates.save }}
-            </button>
-          </div>
-        </form>
-      </div>
+              <div class="ui-modal-foot">
+                <button class="ui-btn ui-btn-secondary" type="button" @click="closeTemplateEdit">{{ copy.templates.cancel }}</button>
+                <button class="ui-btn ui-btn-primary" :disabled="templateSaving" type="submit">
+                  <Loader2 v-if="templateSaving" class="h-4 w-4 animate-spin" />
+                  {{ templateSaving ? copy.templates.saving : copy.templates.save }}
+                </button>
+              </div>
+            </form>
+          </Transition>
+        </div>
+      </Transition>
     </Teleport>
-  </section>
+  </main>
 </template>
