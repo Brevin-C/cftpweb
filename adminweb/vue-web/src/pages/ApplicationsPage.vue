@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { CheckCircle2, Download, Eye, FileText, Inbox, Loader2, RefreshCw, RotateCcw, X, XCircle } from "lucide-vue-next"
-import { computed, onMounted, ref, watch } from "vue"
+import { CheckCircle2, ChevronRight, Download, Eye, FileText, Inbox, Loader2, RefreshCw, RotateCcw, X, XCircle } from "lucide-vue-next"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
+import JsonPreview from "@/components/JsonPreview.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
@@ -29,6 +31,15 @@ const pageSize = 20
 let detailRequestId = 0
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.applications)
+
+// lg 以上为 split-view 审核工作台，小屏保持列表 + 弹窗形态
+const isSplitView = ref(false)
+let splitViewMql: MediaQueryList | null = null
+
+function handleSplitViewChange(event: MediaQueryListEvent) {
+  isSplitView.value = event.matches
+  if (event.matches) detailOpen.value = false
+}
 
 const canPrev = computed(() => page.value > 1)
 const canNext = computed(() => hasMore.value)
@@ -73,14 +84,19 @@ const selectedFiles = computed(() => files(selected.value || {}))
 const isApprovedSelected = computed(() => isApprovedApplication(selected.value))
 const detailTabs = computed(() => {
   const tabs: Array<{ key: DetailTab; title: string; count: number }> = [
-    { key: "overview" as const, title: copy.value.tabs.overview, count: selected.value ? 1 : 0 },
+    { key: "overview" as const, title: copy.value.tabs.overview, count: 0 },
     { key: "files" as const, title: copy.value.tabs.files, count: selectedFiles.value.length },
   ]
   if (!isApprovedSelected.value) {
-    tabs.push({ key: "audit" as const, title: copy.value.tabs.audit, count: 3 })
+    tabs.push({ key: "audit" as const, title: copy.value.tabs.audit, count: 0 })
   }
   return tabs
 })
+// split-view 面板只保留详情 / 材料两个 Tab，审核操作固定在吸底操作条
+const panelTabs = computed(() => [
+  { key: "overview" as const, title: copy.value.tabs.overview, count: 0 },
+  { key: "files" as const, title: copy.value.tabs.files, count: selectedFiles.value.length },
+])
 const statusOptions = computed(() => [
   { value: "", label: copy.value.statusOptions.all },
   { value: "Pending", label: copy.value.statusOptions.pending },
@@ -121,7 +137,7 @@ function fileUrl(file: JsonRecord) {
 function previewUrl(file: JsonRecord) {
   const url = fileUrl(file)
   if (!url) return ""
-  
+
   const ext = String(file.file_ext || "").toLowerCase()
   if ([".xlsx", ".xls", ".docx", ".doc", ".pptx", ".ppt"].includes(ext)) {
     return `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(url)}`
@@ -162,8 +178,8 @@ function isStructuredValue(value: unknown) {
   return Array.isArray(value) || (!!value && typeof value === "object")
 }
 
-function jsonText(value: unknown) {
-  return JSON.stringify(value ?? {}, null, 2)
+function isIdField(key: string) {
+  return key === "id" || applicationIdKeys.has(key) || /_(ulid|id)$/.test(key)
 }
 
 function mergeApplicationDetail(appID: string, detail: JsonRecord) {
@@ -213,14 +229,21 @@ async function loadApplicationDetail(app: JsonRecord | null) {
 
 function selectApplication(app: JsonRecord) {
   selected.value = app
-  detailOpen.value = true
   auditRemark.value = ""
   activeTab.value = "overview"
+  if (!isSplitView.value) {
+    detailOpen.value = true
+  }
   void loadApplicationDetail(app)
 }
 
 function closeDetail() {
   detailOpen.value = false
+}
+
+function selectStatusChip(value: string) {
+  if (statusFilter.value === value) return
+  statusFilter.value = value
 }
 
 async function load(targetPage = page.value) {
@@ -232,22 +255,12 @@ async function load(targetPage = page.value) {
     })
 
     let cursor = ""
-
     if (targetPage > lastPage.value) {
-
       cursor = nextCursor.value
-
     } else if (targetPage < lastPage.value) {
-
       cursor = prevCursor.value
-
-
     }
-
-    
-
     if (cursor) params.set("cursor", cursor)
-
 
     const data = await apiClient<JsonRecord>(`/api/applications?${params}`)
     const list = Array.isArray(data.applications) ? data.applications : []
@@ -257,9 +270,8 @@ async function load(targetPage = page.value) {
     const isBackward = page.value < lastPage.value
     hasMore.value = isBackward ? true : Boolean(data.has_more)
     lastPage.value = page.value
-nextCursor.value = String(data.next_cursor || "")
+    nextCursor.value = String(data.next_cursor || "")
     prevCursor.value = String(data?.prev_cursor || "")
-
     lastPage.value = targetPage
     selected.value = applications.value[0] || null
     activeTab.value = "overview"
@@ -323,7 +335,7 @@ async function handleDownload(file: JsonRecord) {
   if (!url) return
   const name = fileName(file)
   const hash = String(file.file_hash || file.file_name || file.name)
-  
+
   downloadingFile.value = hash
   try {
     const res = await fetch(url)
@@ -349,7 +361,17 @@ watch(statusFilter, () => {
   resetCursorPagination()
   void load(1)
 })
-onMounted(() => load(1))
+
+onMounted(() => {
+  splitViewMql = window.matchMedia("(min-width: 1024px)")
+  isSplitView.value = splitViewMql.matches
+  splitViewMql.addEventListener("change", handleSplitViewChange)
+  void load(1)
+})
+
+onBeforeUnmount(() => {
+  splitViewMql?.removeEventListener("change", handleSplitViewChange)
+})
 </script>
 
 <template>
@@ -369,98 +391,260 @@ onMounted(() => load(1))
     </header>
 
     <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
-      <section class="ui-card overflow-hidden">
-        <!-- 区块头 + 筛选区 -->
-        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="min-w-0">
-              <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
-              <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
+      <!-- lg 以上左右分栏：左队列 / 右详情面板；lg 以下单栏（列表 + 弹窗） -->
+      <div class="items-start gap-4 lg:grid lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
+        <!-- 左侧：审核队列 -->
+        <section class="ui-card overflow-hidden">
+          <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0">
+                <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
+                <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
+              </div>
+              <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
             </div>
-            <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
+            <!-- 状态 chips：点击即查 -->
+            <div class="mt-4 flex flex-wrap items-center gap-2" role="tablist" :aria-label="copy.columns.status">
+              <button
+                v-for="option in statusOptions"
+                :key="option.value"
+                type="button"
+                role="tab"
+                :aria-selected="statusFilter === option.value"
+                class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+                :class="statusFilter === option.value
+                  ? 'bg-accent-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+                @click="selectStatusChip(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
           </div>
-          <div class="mt-4 grid gap-3 md:max-w-xs">
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.columns.status }}</span>
-              <select v-model="statusFilter" class="ui-input">
-                <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-              </select>
-            </label>
-          </div>
-        </div>
 
-        <!-- 加载态 -->
-        <div v-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
-          <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
-          {{ copy.loading }}
-        </div>
-        <!-- 空状态 -->
-        <div v-else-if="!applications.length" class="ui-empty">
-          <div class="ui-empty-icon">
-            <Inbox class="h-5 w-5" />
+          <!-- 加载态 -->
+          <div v-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+            <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+            {{ copy.loading }}
           </div>
-          <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
-          <p class="text-xs text-slate-400">{{ copy.listDescription }}</p>
-        </div>
-        <template v-else>
-          <!-- 桌面端表头 -->
-          <div class="hidden grid-cols-[minmax(0,1fr)_150px_160px_120px] gap-4 border-b border-slate-200/70 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500 md:grid">
-            <span>{{ copy.columns.application }}</span>
-            <span class="text-center">{{ copy.columns.status }}</span>
-            <span class="text-right">{{ copy.columns.submittedAt }}</span>
-            <span class="text-right">{{ copy.columns.action }}</span>
+          <!-- 空状态：待审核队列清空为正向空状态 -->
+          <div v-else-if="!applications.length" class="ui-empty">
+            <div class="ui-empty-icon" :class="statusFilter === 'Pending' ? 'bg-accent-50 text-accent-600' : ''">
+              <CheckCircle2 v-if="statusFilter === 'Pending'" class="h-5 w-5" />
+              <Inbox v-else class="h-5 w-5" />
+            </div>
+            <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
           </div>
-          <!-- 列表行：桌面表格行 / 移动端卡片 双形态 -->
-          <div class="divide-y divide-slate-100">
-            <div
+          <!-- 申请卡片队列：整行可点，选中项在右侧面板展示（小屏打开弹窗） -->
+          <div v-else class="divide-y divide-slate-100">
+            <article
               v-for="app in applications"
               :key="appUlid(app)"
-              class="flex w-full cursor-pointer flex-col gap-3 px-4 py-4 text-left transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60 md:grid md:grid-cols-[minmax(0,1fr)_150px_160px_120px] md:items-center md:gap-4"
+              class="flex cursor-pointer items-start gap-3 px-4 py-4 transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/60"
               :class="appUlid(selected) === appUlid(app) ? 'bg-accent-50/60' : ''"
               role="button"
               tabindex="0"
+              :title="copy.viewDetails"
               @click="selectApplication(app)"
               @keydown.enter.prevent="selectApplication(app)"
               @keydown.space.prevent="selectApplication(app)"
             >
-              <div class="min-w-0">
-                <div class="break-words text-sm font-medium text-ink md:truncate">{{ credential(app) }}</div>
-                <div class="mt-0.5 break-all text-xs text-slate-500">{{ copy.candidatePrefix }}{{ candidate(app) }}</div>
-                <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.appIdPrefix }}{{ appUlid(app) || "-" }}</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="min-w-0 break-words text-sm font-medium text-ink">{{ credential(app) }}</span>
+                  <span class="ui-badge shrink-0" :class="badgeClass(status(app))">
+                    {{ applicationLabel(status(app)) }}
+                  </span>
+                </div>
+                <div class="mt-1 break-words text-xs text-slate-500">{{ copy.candidatePrefix }}{{ candidate(app) }}</div>
+                <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <UlidChip :value="appUlid(app)" />
+                  <span class="tnum text-xs text-slate-400">{{ formatDate(String(app.created_at || "")) }}</span>
+                </div>
               </div>
-              <span class="flex items-center justify-between gap-3 md:block md:self-center md:justify-self-center md:text-center">
-                <span class="ui-label md:hidden">{{ copy.columns.status }}</span>
-                <span class="ui-badge" :class="badgeClass(status(app))">
-                  {{ applicationLabel(status(app)) }}
-                </span>
-              </span>
-              <span class="flex items-center justify-between gap-3 md:block md:self-center md:justify-self-end">
-                <span class="ui-label md:hidden">{{ copy.columns.submittedAt }}</span>
-                <span class="tnum text-right text-sm text-slate-600">{{ formatDate(String(app.created_at || "")) }}</span>
-              </span>
-              <span class="flex md:block md:self-center md:justify-self-end">
-                <button class="ui-btn ui-btn-secondary w-full md:w-auto" type="button" @click.stop="selectApplication(app)">
-                  {{ copy.viewDetails }}
-                </button>
-              </span>
+              <ChevronRight class="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />
+            </article>
+          </div>
+
+          <!-- 分页条 -->
+          <div class="flex items-center justify-end gap-2 border-t border-slate-100 px-4 py-3 md:px-5">
+            <button class="ui-page-btn" type="button" :disabled="!canPrev" @click="load(page - 1)">{{ copy.prev }}</button>
+            <button class="ui-page-btn" type="button" :disabled="!canNext" @click="load(page + 1)">{{ copy.next }}</button>
+          </div>
+        </section>
+
+        <!-- 右侧：详情面板（lg 以上） -->
+        <section class="ui-card hidden overflow-hidden lg:sticky lg:top-[72px] lg:flex lg:max-h-[calc(100vh-88px)] lg:min-h-[480px] lg:flex-col">
+          <div v-if="!selected" class="flex flex-1 items-center justify-center">
+            <div class="ui-empty">
+              <div class="ui-empty-icon">
+                <Inbox class="h-5 w-5" />
+              </div>
+              <p class="text-sm font-medium text-slate-600">{{ copy.detailTitle }}</p>
+              <p class="text-xs text-slate-400">{{ copy.selectApplication }}</p>
             </div>
           </div>
-        </template>
+          <template v-else>
+            <!-- 面板头：申请名 + 考生 + 状态 + 申请 ID -->
+            <div class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+              <div class="min-w-0">
+                <h2 class="truncate text-[15px] font-semibold text-ink" :title="credential(selected)">{{ credential(selected) }}</h2>
+                <div class="mt-0.5 break-words text-xs text-slate-500">{{ copy.candidatePrefix }}{{ candidate(selected) }}</div>
+                <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                  <span class="ui-badge" :class="badgeClass(status(selected))">
+                    {{ applicationLabel(status(selected)) }}
+                  </span>
+                  <UlidChip :value="appUlid(selected)" />
+                </div>
+              </div>
+              <Loader2 v-if="detailLoading" class="mt-1 h-4 w-4 shrink-0 animate-spin text-accent-500" />
+            </div>
 
-        <!-- 分页条 -->
-        <div class="flex items-center justify-end gap-2 border-t border-slate-100 px-4 py-3 md:px-5">
-          <button class="ui-page-btn" type="button" :disabled="!canPrev" @click="load(page - 1)">{{ copy.prev }}</button>
-          <button class="ui-page-btn" type="button" :disabled="!canNext" @click="load(page + 1)">{{ copy.next }}</button>
-        </div>
-      </section>
+            <!-- Tabs：详情 / 申请材料 -->
+            <div class="shrink-0 border-b border-slate-100 px-5 py-3">
+              <div class="ui-tabs" role="tablist">
+                <button
+                  v-for="tab in panelTabs"
+                  :key="tab.key"
+                  class="ui-tab shrink-0"
+                  :class="activeTab === tab.key ? 'ui-tab-active' : ''"
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeTab === tab.key"
+                  @click="activeTab = tab.key"
+                >
+                  {{ tab.title }}
+                  <span v-if="tab.count" class="tnum rounded bg-slate-200/70 px-1.5 text-[11px] text-slate-500">{{ tab.count }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 面板主体 -->
+            <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+              <!-- 材料清单与预览链接 -->
+              <div v-if="activeTab === 'files'" class="space-y-3">
+                <div v-if="detailLoading" class="flex items-center justify-center gap-2 py-12 text-sm text-slate-400">
+                  <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+                  {{ copy.filesLoading }}
+                </div>
+                <div v-else-if="!selectedFiles.length" class="ui-empty">
+                  <div class="ui-empty-icon">
+                    <FileText class="h-5 w-5" />
+                  </div>
+                  <p class="text-sm font-medium text-slate-600">{{ copy.noFiles }}</p>
+                </div>
+                <div v-for="file in selectedFiles" v-else :key="String(file.file_hash || file.file_name || file.name)" class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                  <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 text-sm font-medium text-ink">
+                        <FileText class="h-4 w-4 shrink-0 text-accent-600" />
+                        <span class="truncate">{{ fileName(file) }}</span>
+                      </div>
+                      <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                        <span class="min-w-0 break-all">{{ copy.fileMeta.usage }}{{ fileUsage(file) }}</span>
+                        <span v-if="fileSize(file)" class="tnum min-w-0 break-all">{{ copy.fileMeta.size }}{{ fileSize(file) }}</span>
+                        <span v-if="file.file_ext" class="min-w-0 break-all">{{ copy.fileMeta.ext }}{{ file.file_ext }}</span>
+                      </div>
+                      <div v-if="fileHash(file)" class="mt-2">
+                        <div class="ui-label">{{ copy.fileMeta.sha256 }}</div>
+                        <div class="tnum mt-0.5 break-all font-mono text-xs leading-5 text-slate-500">{{ fileHash(file) }}</div>
+                      </div>
+                    </div>
+                    <div class="flex shrink-0 flex-wrap gap-2 sm:justify-end">
+                      <a
+                        v-if="previewUrl(file)"
+                        class="ui-btn ui-btn-secondary w-full sm:w-auto"
+                        :href="previewUrl(file)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Eye class="h-4 w-4" />
+                        {{ copy.preview }}
+                      </a>
+                      <button
+                        v-if="fileUrl(file)"
+                        class="ui-btn ui-btn-secondary w-full sm:w-auto"
+                        type="button"
+                        :disabled="downloadingFile === String(file.file_hash || file.file_name || file.name)"
+                        @click="handleDownload(file)"
+                      >
+                        <Loader2 v-if="downloadingFile === String(file.file_hash || file.file_name || file.name)" class="h-4 w-4 animate-spin" />
+                        <Download v-else class="h-4 w-4" />
+                        {{ copy.download }}
+                      </button>
+                      <span v-else class="ui-badge w-full justify-center border-amber-200 bg-amber-50 text-amber-700 sm:w-auto">{{ copy.missingLink }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 考生信息 / 历史意见：定义列表瓦片 -->
+              <div v-else class="grid content-start gap-4 xl:grid-cols-2">
+                <div
+                  v-for="field in selectedFields"
+                  :key="field.key"
+                  class="grid content-start gap-1.5"
+                  :class="isStructuredValue(field.value) ? 'xl:col-span-2' : ''"
+                >
+                  <JsonPreview
+                    v-if="isStructuredValue(field.value)"
+                    :title="field.label"
+                    :value="field.value"
+                    :copy-label="copy.copyJson"
+                    :copied-label="copy.copiedJson"
+                    :copied-message="copy.toasts.jsonCopied"
+                    :copy-error-message="copy.toasts.jsonCopyFailed"
+                  />
+                  <template v-else>
+                    <span class="ui-label">{{ field.label }}</span>
+                    <div v-if="isIdField(field.key)">
+                      <UlidChip :value="String(field.value ?? '')" />
+                    </div>
+                    <div v-else-if="field.key === 'status' || field.key === 'application_status'">
+                      <span class="ui-badge" :class="badgeClass(field.value)">{{ field.displayValue }}</span>
+                    </div>
+                    <div v-else class="break-words text-sm leading-5 text-slate-700">{{ field.displayValue || "-" }}</div>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <!-- 吸底操作条：审核意见 + 通过 / 要求重传 / 驳回 -->
+            <div v-if="!isApprovedSelected" class="shrink-0 border-t border-slate-200/70 bg-white/90 px-5 py-3 backdrop-blur">
+              <p class="text-xs text-slate-400">{{ copy.auditHint }}</p>
+              <textarea
+                v-model="auditRemark"
+                class="ui-textarea mt-2"
+                rows="2"
+                :placeholder="copy.auditRemarkPlaceholder"
+              />
+              <div class="mt-2.5 flex flex-wrap items-center gap-2 pb-[env(safe-area-inset-bottom)]">
+                <button class="ui-btn ui-btn-primary" type="button" :disabled="auditing" @click="audit('approve')">
+                  <Loader2 v-if="auditing" class="h-4 w-4 animate-spin" />
+                  <CheckCircle2 v-else class="h-4 w-4" />
+                  {{ copy.approve }}
+                </button>
+                <button class="ui-btn ui-btn-secondary" type="button" :disabled="auditing" @click="audit('resubmit')">
+                  <RotateCcw class="h-4 w-4" />
+                  {{ copy.resubmit }}
+                </button>
+                <button class="ui-btn ui-btn-secondary ml-auto !text-red-600 !ring-red-200 hover:!bg-red-50" type="button" :disabled="auditing" @click="audit('reject')">
+                  <XCircle class="h-4 w-4" />
+                  {{ copy.reject }}
+                </button>
+              </div>
+            </div>
+          </template>
+        </section>
+      </div>
     </div>
 
-    <!-- 申请详情弹窗 -->
+    <!-- 申请详情弹窗（小屏形态） -->
     <Teleport to="body">
       <Transition name="fade">
-        <div v-if="detailOpen" class="ui-modal-mask p-0 md:p-6">
+        <div v-if="detailOpen" class="ui-modal-mask p-0 md:p-6" @click.self="closeDetail">
           <Transition name="pop" appear>
-            <div class="ui-modal-panel h-full max-h-none w-full max-w-[1280px] rounded-none md:h-auto md:max-h-[88vh] md:rounded-xl" role="dialog" aria-modal="true">
+            <div class="ui-modal-panel h-full max-h-none w-full max-w-[1280px] rounded-none md:h-auto md:max-h-[88vh] md:rounded-xl" role="dialog" aria-modal="true" @keydown.escape="closeDetail">
               <div v-if="!selected" class="ui-modal-head">
                 <div class="min-w-0">
                   <h2 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h2>
@@ -479,7 +663,7 @@ onMounted(() => load(1))
                 <div class="ui-modal-head">
                   <div class="min-w-0">
                     <h2 class="break-words text-[15px] font-semibold text-ink md:truncate">{{ credential(selected) }}</h2>
-                    <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ appUlid(selected) }}</p>
+                    <div class="mt-1"><UlidChip :value="appUlid(selected)" /></div>
                   </div>
                   <div class="flex shrink-0 items-center gap-2">
                     <Loader2 v-if="detailLoading" class="h-4 w-4 animate-spin text-accent-500" />
@@ -516,16 +700,33 @@ onMounted(() => load(1))
                 </div>
 
                 <div class="ui-modal-body md:h-[60vh] md:max-h-[620px] md:min-h-[360px]">
-                  <div v-if="activeTab === 'overview'" class="grid gap-4 md:grid-cols-2">
-                    <div v-for="field in selectedFields" :key="field.key" class="grid content-start gap-1.5" :class="isStructuredValue(field.value) ? 'md:col-span-2' : ''">
-                      <span class="ui-label">{{ field.label }}</span>
-                      <pre
+                  <!-- 详情：定义列表瓦片 -->
+                  <div v-if="activeTab === 'overview'" class="grid content-start gap-4 md:grid-cols-2">
+                    <div
+                      v-for="field in selectedFields"
+                      :key="field.key"
+                      class="grid content-start gap-1.5"
+                      :class="isStructuredValue(field.value) ? 'md:col-span-2' : ''"
+                    >
+                      <JsonPreview
                         v-if="isStructuredValue(field.value)"
-                        class="dark-scroll tnum max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-sidebar p-4 font-mono text-xs leading-5 text-slate-300"
-                      >{{ jsonText(field.value) }}</pre>
-                      <div v-else class="tnum min-h-9 break-words rounded-lg bg-slate-50 px-3 py-2 text-sm leading-5 text-slate-700 ring-1 ring-slate-900/5">
-                        {{ field.displayValue }}
-                      </div>
+                        :title="field.label"
+                        :value="field.value"
+                        :copy-label="copy.copyJson"
+                        :copied-label="copy.copiedJson"
+                        :copied-message="copy.toasts.jsonCopied"
+                        :copy-error-message="copy.toasts.jsonCopyFailed"
+                      />
+                      <template v-else>
+                        <span class="ui-label">{{ field.label }}</span>
+                        <div v-if="isIdField(field.key)">
+                          <UlidChip :value="String(field.value ?? '')" />
+                        </div>
+                        <div v-else-if="field.key === 'status' || field.key === 'application_status'">
+                          <span class="ui-badge" :class="badgeClass(field.value)">{{ field.displayValue }}</span>
+                        </div>
+                        <div v-else class="break-words text-sm leading-5 text-slate-700">{{ field.displayValue || "-" }}</div>
+                      </template>
                     </div>
                   </div>
 
@@ -554,7 +755,7 @@ onMounted(() => load(1))
                           </div>
                           <div v-if="fileHash(file)" class="mt-2">
                             <div class="ui-label">{{ copy.fileMeta.sha256 }}</div>
-                            <div class="tnum mt-0.5 break-all text-xs leading-5 text-slate-500">{{ fileHash(file) }}</div>
+                            <div class="tnum mt-0.5 break-all font-mono text-xs leading-5 text-slate-500">{{ fileHash(file) }}</div>
                           </div>
                         </div>
                         <div class="flex shrink-0 flex-wrap gap-2 sm:justify-end">
@@ -603,7 +804,7 @@ onMounted(() => load(1))
                         <RotateCcw class="h-4 w-4" />
                         {{ copy.resubmit }}
                       </button>
-                      <button class="ui-btn ui-btn-danger" type="button" :disabled="auditing" @click="audit('reject')">
+                      <button class="ui-btn ui-btn-secondary !text-red-600 !ring-red-200 hover:!bg-red-50" type="button" :disabled="auditing" @click="audit('reject')">
                         <XCircle class="h-4 w-4" />
                         {{ copy.reject }}
                       </button>

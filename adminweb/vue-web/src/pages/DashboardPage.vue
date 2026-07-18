@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { Activity, BarChart3, CreditCard, Loader2, Mail, RefreshCw, Search, Shield, UserCheck, Users, X } from "lucide-vue-next"
-import { computed, onMounted, ref, watch } from "vue"
+import { Activity, ArrowUpRight, BarChart3, ClipboardCheck, Copy, CreditCard, GitBranch, Loader2, Mail, MessageSquare, Receipt, RefreshCw, Search, Shield, UserCheck, Users, X } from "lucide-vue-next"
+import { computed, onMounted, ref, watch, type Component } from "vue"
 import { RouterLink } from "vue-router"
 import { toast } from "vue-sonner"
+import RowMenu from "@/components/RowMenu.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiClient } from "@/lib/apiClient"
+import { copyTextToClipboard } from "@/lib/clipboard"
 import { useAdminLanguage } from "@/lib/language"
 import { badgeClass } from "@/lib/status"
 
@@ -62,6 +65,8 @@ type DashboardData = {
   generated_at: string
 }
 
+type UserRowMenuItem = { key: string; label: string; icon?: Component; danger?: boolean; disabled?: boolean }
+
 const loading = ref(false)
 const data = ref<DashboardData | null>(null)
 const keyword = ref("")
@@ -69,9 +74,12 @@ const roleFilter = ref("all")
 const statusFilter = ref("all")
 const userPage = ref(1)
 const userPageSize = 10
+const redDots = ref<Record<string, number>>({})
 let filterReloadTimer: number | undefined
 const { lang, t } = useAdminLanguage()
 const copy = computed(() => t.value.dashboard)
+const common = computed(() => t.value.common)
+const navCopy = computed(() => t.value.layout.nav)
 
 const userStats = computed<UserStats>(() => data.value?.user_stats || { total: 0, active: 0, inactive: 0, admins: 0, members: 0, email_verified: 0 })
 const totalPipelines = computed(() => data.value?.stage_buckets.reduce((sum, item) => sum + Number(item.count || 0), 0) || 0)
@@ -102,6 +110,41 @@ const summaryCards = computed(() => [
   { label: copy.value.summary.students, value: data.value?.candidate_total ?? 0, tone: "text-ink", icon: Users },
   { label: copy.value.summary.members, value: userStats.value.members, tone: "text-ink", icon: Users },
 ])
+
+// 今日待办：用 /api/system/reddots 的计数直达对应模块（计数 > 0 才显示）
+const todoCards = computed(() => [
+  { path: "/applications", label: navCopy.value.applications, icon: ClipboardCheck, count: Number(redDots.value.applications || 0) },
+  { path: "/exams", label: navCopy.value.exams, icon: ClipboardCheck, count: Number(redDots.value.exams || 0) },
+  { path: "/prog", label: navCopy.value.prog, icon: GitBranch, count: Number(redDots.value.prog || 0) },
+  { path: "/orders", label: navCopy.value.orders, icon: CreditCard, count: Number(redDots.value.orders || 0) },
+  { path: "/invoices", label: navCopy.value.invoices, icon: Receipt, count: Number(redDots.value.invoices || 0) },
+  { path: "/messages", label: navCopy.value.messages, icon: MessageSquare, count: Number(redDots.value.messages || 0) },
+].filter((card) => card.count > 0))
+const todoTotal = computed(() => todoCards.value.reduce((sum, card) => sum + card.count, 0))
+
+function truncateUlid(raw: string) {
+  if (raw.length <= 14) return raw
+  return `${raw.slice(0, 6)}…${raw.slice(-5)}`
+}
+
+function userMenuItems(user: DashboardUser): UserRowMenuItem[] {
+  const ulid = (user.candidate_ulid || "").trim()
+  return [
+    { key: "copy-ulid", label: ulid ? truncateUlid(ulid) : "-", icon: Copy, disabled: !ulid },
+  ]
+}
+
+async function onUserMenuSelect(user: DashboardUser, key: string) {
+  if (key !== "copy-ulid") return
+  const ulid = (user.candidate_ulid || "").trim()
+  if (!ulid) return
+  try {
+    await copyTextToClipboard(ulid)
+    toast.success(common.value.copied)
+  } catch (err) {
+    console.error(err)
+  }
+}
 
 function stageLabel(stageId: string) {
   return stageId === copy.value.noStage ? copy.value.noStage : stageId
@@ -165,6 +208,19 @@ async function loadDashboard(page = userPage.value) {
   }
 }
 
+async function fetchRedDots() {
+  try {
+    redDots.value = (await apiClient<Record<string, number>>("/api/system/reddots")) || {}
+  } catch (err) {
+    console.error(err)
+  }
+}
+
+function refreshAll() {
+  void loadDashboard(userPage.value)
+  void fetchRedDots()
+}
+
 function loadUserPage(page: number) {
   if (page < 1) return
   void loadDashboard(page)
@@ -175,7 +231,10 @@ function clearUserKeyword() {
   keyword.value = ""
 }
 
-onMounted(loadDashboard)
+onMounted(() => {
+  void loadDashboard()
+  void fetchRedDots()
+})
 
 watch([keyword, roleFilter, statusFilter], () => {
   if (filterReloadTimer) window.clearTimeout(filterReloadTimer)
@@ -205,7 +264,7 @@ watch([keyword, roleFilter, statusFilter], () => {
             class="ui-btn ui-btn-primary"
             type="button"
             :disabled="loading"
-            @click="loadDashboard(userPage)"
+            @click="refreshAll"
           >
             <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
             <RefreshCw v-else class="h-4 w-4" />
@@ -216,6 +275,34 @@ watch([keyword, roleFilter, statusFilter], () => {
     </header>
 
     <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
+      <!-- 今日待办：reddots 计数卡，直达对应模块 -->
+      <section v-if="todoCards.length" class="mb-4">
+        <div class="mb-2.5 flex items-center gap-2">
+          <h2 class="text-[15px] font-semibold text-ink">{{ common.todayTodos }}</h2>
+          <span class="tnum rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ todoTotal }}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-6">
+          <RouterLink
+            v-for="card in todoCards"
+            :key="card.path"
+            :to="card.path"
+            class="ui-card group p-4 transition-shadow duration-150 hover:shadow-card-hover"
+            :title="card.label"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <p class="truncate text-[13px] font-medium text-slate-500">{{ card.label }}</p>
+              <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                <component :is="card.icon" class="h-4.5 w-4.5" />
+              </div>
+            </div>
+            <div class="mt-3 flex items-end justify-between gap-2">
+              <p class="tnum text-[28px] font-semibold leading-none tracking-tight text-ink">{{ card.count }}</p>
+              <ArrowUpRight class="mb-0.5 h-4 w-4 shrink-0 text-slate-300 transition-colors duration-150 group-hover:text-accent-600" />
+            </div>
+          </RouterLink>
+        </div>
+      </section>
+
       <!-- 资料完善度 -->
       <section class="ui-card mb-4 px-4 py-4 md:px-5">
         <div class="mb-2.5 flex items-center justify-between text-sm">
@@ -303,9 +390,12 @@ watch([keyword, roleFilter, statusFilter], () => {
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="break-words text-sm font-medium text-ink">{{ user.name || "-" }}</div>
-                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ user.candidate_ulid || "-" }}</div>
+                  <div class="mt-1"><UlidChip :value="user.candidate_ulid || ''" /></div>
                 </div>
-                <span class="ui-badge shrink-0" :class="userStatusClass(user.status)">{{ userStatusLabel(user.status) }}</span>
+                <div class="flex shrink-0 items-center gap-1">
+                  <span class="ui-badge" :class="userStatusClass(user.status)">{{ userStatusLabel(user.status) }}</span>
+                  <RowMenu :items="userMenuItems(user)" @select="(key) => onUserMenuSelect(user, key)" />
+                </div>
               </div>
               <div class="mt-3 divide-y divide-slate-100 text-sm">
                 <div class="flex items-start justify-between gap-3 py-2">
@@ -347,17 +437,18 @@ watch([keyword, roleFilter, statusFilter], () => {
                 <th class="ui-th w-24 whitespace-nowrap">{{ copy.table.status }}</th>
                 <th class="ui-th w-28 whitespace-nowrap">{{ copy.table.emailVerified }}</th>
                 <th class="ui-th w-28 whitespace-nowrap">{{ copy.table.created }}</th>
+                <th class="ui-th w-12"><span class="sr-only">{{ common.moreActions }}</span></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="loading">
-                <td colspan="7" class="px-4 py-12 text-center text-sm text-slate-400">
+                <td colspan="8" class="px-4 py-12 text-center text-sm text-slate-400">
                   <Loader2 class="mr-2 inline h-4 w-4 animate-spin text-accent-500" />
                   {{ copy.loading }}
                 </td>
               </tr>
               <tr v-else-if="filteredUsers.length === 0">
-                <td colspan="7">
+                <td colspan="8">
                   <div class="ui-empty">
                     <div class="ui-empty-icon">
                       <Users class="h-5 w-5" />
@@ -370,7 +461,7 @@ watch([keyword, roleFilter, statusFilter], () => {
                 <tr v-for="user in filteredUsers" :key="user.id" class="transition-colors duration-150 hover:bg-slate-50">
                   <td class="ui-td">
                     <div class="font-medium text-ink">{{ user.name || "-" }}</div>
-                    <div class="tnum text-xs text-slate-400">{{ user.candidate_ulid || "-" }}</div>
+                    <div class="mt-0.5"><UlidChip :value="user.candidate_ulid || ''" /></div>
                   </td>
                   <td class="ui-td whitespace-nowrap text-slate-600">{{ user.email || "-" }}</td>
                   <td class="ui-td text-slate-600">{{ user.location || "-" }}</td>
@@ -386,6 +477,11 @@ watch([keyword, roleFilter, statusFilter], () => {
                     </span>
                   </td>
                   <td class="ui-td tnum w-28 whitespace-nowrap text-slate-600">{{ formatDate(user.created_at) }}</td>
+                  <td class="ui-td w-12">
+                    <div class="flex justify-end">
+                      <RowMenu :items="userMenuItems(user)" @select="(key) => onUserMenuSelect(user, key)" />
+                    </div>
+                  </td>
                 </tr>
               </template>
             </tbody>
@@ -407,7 +503,7 @@ watch([keyword, roleFilter, statusFilter], () => {
       </section>
 
       <!-- 阶段分布 / 业务总览 -->
-      <section class="mt-6 hidden gap-4 xl:grid-cols-[1.1fr_0.9fr]">
+      <section class="mt-6 grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
         <article class="ui-card overflow-hidden">
           <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
             <div class="min-w-0">

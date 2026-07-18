@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { Inbox, Loader2, RefreshCw, Search, Trash2, X } from "lucide-vue-next"
-import { computed, onMounted, ref } from "vue"
+import { ArrowUpRight, ChevronRight, Inbox, Loader2, RefreshCw, Search, Trash2, TriangleAlert, X } from "lucide-vue-next"
+import { computed, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
+import CandidatePicker from "@/components/CandidatePicker.vue"
+import JsonPreview from "@/components/JsonPreview.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
@@ -21,10 +24,12 @@ type DetailTab = "summary" | "business-detail" | "actions"
 type SummaryField = {
   label: string
   value: string
+  kind?: "ulid" | "candidate"
 }
 
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.orders)
+const common = computed(() => t.value.common)
 
 const orders = ref<JsonRecord[]>([])
 const selected = ref<JsonRecord | null>(null)
@@ -53,6 +58,10 @@ const isBundlePurchase = computed(() => normalizeStatus(biz(selected.value || {}
 
 const localizedBizTypeOptions = computed(() => localizeOptions(bizTypeOptions, "bizTypes"))
 const localizedOrderStatusOptions = computed(() => localizeOptions(orderStatusOptions, "orderStatuses"))
+const orderStatusChips = computed(() => [
+  { value: "", label: copy.value.allStatuses },
+  ...localizedOrderStatusOptions.value,
+])
 const detailTabs = computed(() => [
   { key: "summary" as const, title: copy.value.tabs.summary, count: selected.value ? 1 : 0 },
   { key: "business-detail" as const, title: copy.value.tabs.bundleDetail, count: businessDetail.value ? 1 : 0 },
@@ -70,10 +79,10 @@ const orderSummaryFields = computed<SummaryField[]>(() => {
     { label: copy.value.fields.bizTypeCode, value: stringValue(biz(order)) },
     { label: copy.value.fields.currency, value: stringValue(pickFirst(order, ["currency_code", "currencyCode", "currency"])) },
     { label: copy.value.fields.rawAmount, value: stringValue(pickFirst(order, ["amount_minor"])) },
-    { label: copy.value.fields.candidate, value: candidate(order) },
-    { label: copy.value.fields.orderId, value: orderUlid(order) },
-    { label: copy.value.fields.payOrderId, value: stringValue(pickFirst(order, ["pay_order_ulid", "payOrderUlid"])) },
-    { label: copy.value.fields.bizRefId, value: bizRef(order) || "-" },
+    { label: copy.value.fields.candidate, value: candidate(order), kind: "candidate" as const },
+    { label: copy.value.fields.orderId, value: orderUlid(order), kind: "ulid" as const },
+    { label: copy.value.fields.payOrderId, value: String(pickFirst(order, ["pay_order_ulid", "payOrderUlid"]) || ""), kind: "ulid" as const },
+    { label: copy.value.fields.bizRefId, value: bizRef(order), kind: "ulid" as const },
     { label: copy.value.fields.createdAt, value: createdAt(order) },
   ]
 })
@@ -105,8 +114,18 @@ function localizedLabelFor(group: "bizTypes" | "orderStatuses" | "paymentStatuse
   return translated || labelFor(fallbackOptions, normalized)
 }
 
+const ULID_TEXT_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/i
+
+function isUlidText(value: unknown): value is string {
+  return typeof value === "string" && ULID_TEXT_RE.test(value.trim())
+}
+
 function orderUlid(order: JsonRecord | null | undefined) {
   return String(pickFirst(order || {}, ["order_ulid", "logical_order_ulid", "biz_order_ulid", "order_id"]) || "")
+}
+
+function candidateUlidOf(order: JsonRecord | null | undefined) {
+  return String(pickFirst(order || {}, ["candidate_ulid", "candidateUlid", "candidate_id"]) || "")
 }
 
 function candidate(order: JsonRecord | null | undefined) {
@@ -234,22 +253,12 @@ async function load(targetPage = page.value) {
     })
 
     let cursor = ""
-
     if (targetPage > lastPage.value) {
-
       cursor = nextCursor.value
-
     } else if (targetPage < lastPage.value) {
-
       cursor = prevCursor.value
-
-
     }
-
-
-
     if (cursor) params.set("cursor", cursor)
-
 
     if (candidateUlid.value.trim()) params.set("candidate_ulid", candidateUlid.value.trim())
     if (bizType.value) params.set("biz_type", bizType.value)
@@ -277,7 +286,7 @@ async function load(targetPage = page.value) {
     const isBackward = page.value < lastPage.value
     hasMore.value = isBackward ? true : Boolean(data.has_more)
     lastPage.value = page.value
-nextCursor.value = String(data.next_cursor || "")
+    nextCursor.value = String(data.next_cursor || "")
     prevCursor.value = String(data?.prev_cursor || "")
 
     lastPage.value = targetPage
@@ -343,11 +352,14 @@ function search() {
   void load(1)
 }
 
-function clearCandidateSearch() {
-  if (!candidateUlid.value) return
-  candidateUlid.value = ""
+function selectStatusChip(value: string) {
+  orderStatus.value = value
   search()
 }
+
+watch(candidateUlid, () => {
+  search()
+})
 
 onMounted(() => load(1))
 </script>
@@ -380,37 +392,36 @@ onMounted(() => load(1))
             <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalPrefix }} {{ total }} {{ copy.totalSuffix }}</span>
           </div>
 
+          <!-- 状态 chips：点击即查 -->
+          <div class="mt-4 flex flex-wrap items-center gap-2" role="tablist" :aria-label="copy.fields.orderStatus">
+            <button
+              v-for="chip in orderStatusChips"
+              :key="chip.value"
+              type="button"
+              role="tab"
+              :aria-selected="orderStatus === chip.value"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50"
+              :class="orderStatus === chip.value
+                ? 'bg-accent-600 text-white shadow-sm'
+                : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+              :disabled="loading"
+              @click="selectStatusChip(chip.value)"
+            >
+              {{ chip.label }}
+            </button>
+          </div>
+
           <!-- 筛选区 -->
-          <form class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]" @submit.prevent="search">
+          <form class="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_1fr_auto]" @submit.prevent="search">
             <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.candidatePlaceholder }}</span>
-              <div class="relative">
-                <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input v-model="candidateUlid" class="ui-input pl-9 pr-9" :placeholder="copy.candidatePlaceholder" />
-                <button
-                  v-if="candidateUlid"
-                  class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
-                  type="button"
-                  :aria-label="copy.close"
-                  :title="copy.close"
-                  @click="clearCandidateSearch"
-                >
-                  <X class="h-3.5 w-3.5" />
-                </button>
-              </div>
+              <span class="ui-label">{{ copy.columns.candidate }}</span>
+              <CandidatePicker v-model="candidateUlid" />
             </label>
             <label class="grid gap-1.5">
               <span class="ui-label">{{ copy.fields.bizType }}</span>
               <select v-model="bizType" class="ui-input">
                 <option value="">{{ copy.allTypes }}</option>
                 <option v-for="option in localizedBizTypeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-              </select>
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.fields.orderStatus }}</span>
-              <select v-model="orderStatus" class="ui-input">
-                <option value="">{{ copy.allStatuses }}</option>
-                <option v-for="option in localizedOrderStatusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
               </select>
             </label>
             <button class="ui-btn ui-btn-primary self-end md:col-span-2 xl:col-span-1" type="submit">
@@ -447,7 +458,10 @@ onMounted(() => load(1))
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="break-words text-sm font-medium text-ink">{{ productName(order) }}</div>
-                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.orderPrefix }} {{ orderUlid(order) || "-" }}</div>
+                  <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+                    <span>{{ copy.orderPrefix }}</span>
+                    <UlidChip :value="orderUlid(order)" />
+                  </div>
                 </div>
                 <span class="ui-badge shrink-0" :class="badgeClass(status(order))">
                   {{ localizedLabelFor("orderStatuses", status(order), orderStatusOptions) }}
@@ -460,7 +474,10 @@ onMounted(() => load(1))
                 </div>
                 <div class="flex items-start justify-between gap-3 py-2">
                   <span class="ui-label shrink-0">{{ copy.columns.candidate }}</span>
-                  <span class="break-all text-right text-slate-700">{{ candidate(order) }}</span>
+                  <span class="break-all text-right text-slate-700">
+                    <UlidChip v-if="isUlidText(candidate(order))" :value="candidate(order)" />
+                    <template v-else>{{ candidate(order) }}</template>
+                  </span>
                 </div>
                 <div class="flex items-start justify-between gap-3 py-2">
                   <span class="ui-label shrink-0">{{ copy.columns.amount }}</span>
@@ -524,10 +541,13 @@ onMounted(() => load(1))
                     <div class="font-medium text-ink">{{ productName(order) }}</div>
                     <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
                       <span>{{ localizedLabelFor("bizTypes", biz(order), bizTypeOptions) }}</span>
-                      <span class="tnum break-all">{{ copy.orderPrefix }} {{ orderUlid(order) || "-" }}</span>
+                      <UlidChip :value="orderUlid(order)" />
                     </div>
                   </td>
-                  <td class="ui-td break-all text-slate-600">{{ candidate(order) }}</td>
+                  <td class="ui-td break-all text-slate-600">
+                    <UlidChip v-if="isUlidText(candidate(order))" :value="candidate(order)" />
+                    <template v-else>{{ candidate(order) }}</template>
+                  </td>
                   <td class="ui-td tnum whitespace-nowrap text-right font-medium text-ink">{{ amountText(order) }}</td>
                   <td class="ui-td whitespace-nowrap">
                     <span class="ui-badge" :class="badgeClass(status(order))">
@@ -535,10 +555,8 @@ onMounted(() => load(1))
                     </span>
                   </td>
                   <td class="ui-td tnum whitespace-nowrap text-slate-600">{{ createdAt(order) }}</td>
-                  <td class="ui-td whitespace-nowrap text-right">
-                    <button class="ui-btn ui-btn-ghost" type="button" @click.stop="selectOrder(order)">
-                      {{ copy.viewDetails }}
-                    </button>
+                  <td class="ui-td whitespace-nowrap text-right" :title="copy.viewDetails">
+                    <ChevronRight class="inline h-4 w-4 text-slate-300" aria-hidden="true" />
                   </td>
                 </tr>
               </template>
@@ -566,7 +584,7 @@ onMounted(() => load(1))
               <div class="ui-modal-head">
                 <div class="min-w-0">
                   <h3 class="break-words text-[15px] font-semibold text-ink">{{ productName(selected) }}</h3>
-                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ orderUlid(selected) }}</p>
+                  <div class="mt-1"><UlidChip :value="orderUlid(selected)" /></div>
                 </div>
                 <button
                   class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
@@ -626,9 +644,34 @@ onMounted(() => load(1))
                       class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5"
                     >
                       <div class="ui-label">{{ field.label }}</div>
-                      <div class="tnum mt-1.5 break-all text-sm text-slate-700">{{ field.value }}</div>
+                      <div v-if="field.kind === 'ulid'" class="mt-1.5"><UlidChip :value="field.value" /></div>
+                      <template v-else-if="field.kind === 'candidate'">
+                        <div class="mt-1.5">
+                          <UlidChip v-if="isUlidText(field.value)" :value="field.value" />
+                          <span v-else class="break-all text-sm text-slate-700">{{ field.value }}</span>
+                        </div>
+                        <div v-if="isUlidText(candidateUlidOf(selected))" class="mt-1.5">
+                          <RouterLink
+                            :to="{ path: '/prog', query: { candidate: candidateUlidOf(selected) } }"
+                            class="inline-flex items-center gap-1 text-xs text-slate-700 underline decoration-dashed decoration-slate-300 underline-offset-4 transition-colors duration-150 hover:text-accent-700 hover:decoration-accent-400"
+                            @click.stop
+                          >
+                            {{ common.openLink }}
+                            <ArrowUpRight class="h-3.5 w-3.5 text-slate-400" />
+                          </RouterLink>
+                        </div>
+                      </template>
+                      <div v-else class="tnum mt-1.5 break-all text-sm text-slate-700">{{ field.value }}</div>
                     </div>
                   </div>
+                  <JsonPreview
+                    :title="copy.rawJson"
+                    :value="selected"
+                    :copy-label="copy.copyJson"
+                    :copied-label="copy.copiedJson"
+                    :copied-message="copy.toasts.jsonCopied"
+                    :copy-error-message="copy.toasts.jsonCopyFailed"
+                  />
                 </div>
 
                 <div v-else-if="activeTab === 'business-detail'" class="space-y-4">
@@ -636,16 +679,27 @@ onMounted(() => load(1))
                     <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
                     {{ copy.bundleLoading }}
                   </div>
-                  <div v-else-if="businessDetail" class="grid gap-3 md:grid-cols-2">
-                    <div
-                      v-for="field in businessSummaryFields"
-                      :key="field.label"
-                      class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5"
-                    >
-                      <div class="ui-label">{{ field.label }}</div>
-                      <div class="tnum mt-1.5 break-all text-sm text-slate-700">{{ field.value }}</div>
+                  <template v-else-if="businessDetail">
+                    <div class="grid gap-3 md:grid-cols-2">
+                      <div
+                        v-for="field in businessSummaryFields"
+                        :key="field.label"
+                        class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5"
+                      >
+                        <div class="ui-label">{{ field.label }}</div>
+                        <div v-if="isUlidText(field.value)" class="mt-1.5"><UlidChip :value="field.value" /></div>
+                        <div v-else class="tnum mt-1.5 break-all text-sm text-slate-700">{{ field.value }}</div>
+                      </div>
                     </div>
-                  </div>
+                    <JsonPreview
+                      :title="copy.bundleRaw"
+                      :value="businessDetail"
+                      :copy-label="copy.copyJson"
+                      :copied-label="copy.copiedJson"
+                      :copied-message="copy.toasts.jsonCopied"
+                      :copy-error-message="copy.toasts.jsonCopyFailed"
+                    />
+                  </template>
                   <div v-else class="ui-empty">
                     <div class="ui-empty-icon">
                       <Inbox class="h-5 w-5" />
@@ -659,15 +713,31 @@ onMounted(() => load(1))
                     <div class="text-sm font-semibold text-ink">{{ copy.actionsTitle }}</div>
                     <p class="mt-1.5 text-sm text-slate-600">{{ copy.actionsDescription }}</p>
                   </div>
-                  <button
-                    class="ui-btn ui-btn-danger w-full sm:w-auto"
-                    type="button"
-                    :disabled="!isBundlePurchase || Boolean(purging)"
-                    @click="showPurgeConfirm = true"
-                  >
-                    <Trash2 class="h-4 w-4" />
-                    {{ copy.purgeAction }}
-                  </button>
+                  <!-- 危险操作区 -->
+                  <section class="rounded-xl bg-white p-4 shadow-card ring-1 ring-red-200 md:p-5">
+                    <h4 class="flex items-center gap-2 text-[15px] font-semibold text-red-700">
+                      <TriangleAlert class="h-4 w-4" />
+                      {{ common.dangerZone }}
+                    </h4>
+                    <div
+                      class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50/60 px-3.5 py-2.5"
+                      :title="!isBundlePurchase ? common.reasonUnavailable : undefined"
+                    >
+                      <div class="min-w-0">
+                        <p class="text-sm font-medium text-ink">{{ copy.purgeAction }}</p>
+                        <p class="mt-0.5 text-xs text-slate-500">{{ copy.confirmDescription }}</p>
+                      </div>
+                      <button
+                        class="ui-btn ui-btn-danger shrink-0"
+                        type="button"
+                        :disabled="!isBundlePurchase || Boolean(purging)"
+                        @click="showPurgeConfirm = true"
+                      >
+                        <Trash2 class="h-4 w-4" />
+                        {{ copy.purgeAction }}
+                      </button>
+                    </div>
+                  </section>
                 </div>
               </div>
             </div>
@@ -694,7 +764,7 @@ onMounted(() => load(1))
                 </div>
                 <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                   <div class="text-sm font-medium text-ink">{{ productName(selected) }}</div>
-                  <div class="tnum mt-1 break-all text-xs text-slate-400">{{ bizRef(selected) }}</div>
+                  <div class="mt-1"><UlidChip :value="bizRef(selected)" /></div>
                 </div>
               </div>
               <div class="ui-modal-foot">

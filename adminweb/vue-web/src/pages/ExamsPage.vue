@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { CheckCircle2, History, Inbox, Loader2, PlayCircle, RefreshCw, Search, X } from "lucide-vue-next"
+import { ArrowUpRight, CheckCircle2, ChevronDown, ChevronRight, Filter, History, Inbox, Loader2, PlayCircle, RefreshCw, Search, X } from "lucide-vue-next"
 import { computed, onMounted, ref } from "vue"
+import { useRoute } from "vue-router"
 import { toast } from "vue-sonner"
+import CandidatePicker from "@/components/CandidatePicker.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient, ApiError } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
@@ -9,6 +12,8 @@ import { useAdminLanguage } from "@/lib/language"
 import { badgeClass, pickFirst } from "@/lib/status"
 
 const pageSize = 10
+
+const route = useRoute()
 
 const exams = ref<JsonRecord[]>([])
 const selectedSummary = ref<JsonRecord | null>(null)
@@ -34,8 +39,10 @@ const courseUnitFilter = ref("")
 const appliedCandidateFilter = ref("")
 const appliedConfirmationFilter = ref("")
 const appliedCourseUnitFilter = ref("")
+const advancedFiltersOpen = ref(false)
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.exams)
+const common = computed(() => t.value.common)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 const canPrev = computed(() => page.value > 1)
@@ -45,6 +52,7 @@ const candidateName = computed(() => {
   const source = detail.value || selectedSummary.value || {}
   return [source.candidate_first_name, source.candidate_middle_name, source.candidate_last_name].filter(Boolean).join(" ") || "-"
 })
+const detailCandidateUlid = computed(() => String(pickFirst(detail.value || selectedSummary.value || {}, ["candidate_ulid", "candidate_id"]) || ""))
 
 const statusOptions = computed(() => [
   { value: "", label: copy.value.statusOptions.allFlow },
@@ -64,6 +72,15 @@ const resultOptions = computed(() => [
   { value: "BYPASSED", label: copy.value.statusOptions.bypassed },
 ])
 
+const sortedTransitions = computed(() => {
+  const time = (item: JsonRecord) => {
+    const raw = String(item.transitioned_at || item.created_at || "")
+    const parsed = Date.parse(raw)
+    return Number.isFinite(parsed) ? parsed : 0
+  }
+  return [...transitions.value].sort((a, b) => time(b) - time(a))
+})
+
 function asArray(value: unknown): JsonRecord[] {
   return Array.isArray(value)
     ? value.filter((item): item is JsonRecord => !!item && typeof item === "object" && !Array.isArray(item))
@@ -76,6 +93,10 @@ function examUlid(item: JsonRecord | null | undefined) {
 
 function label(value: unknown) {
   return value === undefined || value === null || value === "" ? "-" : String(value)
+}
+
+function rawField(source: JsonRecord | null | undefined, keys: string[]) {
+  return String(pickFirst(source || {}, keys) || "")
 }
 
 function normalizedStatus(value: unknown) {
@@ -163,7 +184,7 @@ async function loadExams(targetPage = page.value) {
 
     }
 
-    
+
 
     if (cursor) params.set("cursor", cursor)
 
@@ -286,12 +307,14 @@ async function search() {
   await executeSearch()
 }
 
-async function clearCandidateSearch() {
-  const shouldSearch = Boolean(appliedCandidateFilter.value)
-  candidateFilter.value = ""
-  if (!shouldSearch) return
-  appliedCandidateFilter.value = ""
-  await executeSearch()
+function selectStatusChip(value: string) {
+  statusFilter.value = value
+  void search()
+}
+
+function selectResultChip(value: string) {
+  resultStatusFilter.value = value
+  void search()
 }
 
 async function clearConfirmationSearch() {
@@ -347,7 +370,14 @@ function field(source: JsonRecord | null, keys: string[]) {
   return label(pickFirst(source || {}, keys))
 }
 
-onMounted(() => loadExams(1))
+onMounted(() => {
+  const deepLinkCandidate = typeof route.query.candidate === "string" ? route.query.candidate.trim() : ""
+  if (deepLinkCandidate) {
+    candidateFilter.value = deepLinkCandidate
+    appliedCandidateFilter.value = deepLinkCandidate
+  }
+  void loadExams(1)
+})
 </script>
 
 <template>
@@ -377,71 +407,103 @@ onMounted(() => loadExams(1))
             </div>
             <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
           </div>
-          <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1.2fr_1.2fr_1.2fr_auto]">
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.flowStatus }}</span>
-              <select v-model="statusFilter" class="ui-input" @change="search">
-                <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-              </select>
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.resultStatus }}</span>
-              <select v-model="resultStatusFilter" class="ui-input" @change="search">
-                <option v-for="option in resultOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-              </select>
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.candidateUlid }}</span>
-              <div class="relative">
-                <input v-model="candidateFilter" class="ui-input pr-9" :placeholder="copy.filters.candidatePlaceholder" @keyup.enter="search" />
-                <button
-                  v-if="candidateFilter"
-                  class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
-                  type="button"
-                  :aria-label="copy.filters.clearInput"
-                  :title="copy.filters.clearInput"
-                  @click="clearCandidateSearch"
-                >
-                  <X class="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.confirmationNumber }}</span>
-              <div class="relative">
-                <input v-model="confirmationFilter" class="ui-input pr-9" :placeholder="copy.filters.confirmationPlaceholder" @keyup.enter="search" />
-                <button
-                  v-if="confirmationFilter"
-                  class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
-                  type="button"
-                  :aria-label="copy.filters.clearInput"
-                  :title="copy.filters.clearInput"
-                  @click="clearConfirmationSearch"
-                >
-                  <X class="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.courseUnitUlid }}</span>
-              <div class="relative">
-                <input v-model="courseUnitFilter" class="ui-input pr-9" :placeholder="copy.filters.courseUnitPlaceholder" @keyup.enter="search" />
-                <button
-                  v-if="courseUnitFilter"
-                  class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
-                  type="button"
-                  :aria-label="copy.filters.clearInput"
-                  :title="copy.filters.clearInput"
-                  @click="clearCourseUnitSearch"
-                >
-                  <X class="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </label>
-            <button class="ui-btn ui-btn-primary md:self-end" type="button" @click="search">
-              <Search class="h-4 w-4" />
-              {{ copy.filters.search }}
-            </button>
+
+          <div class="mt-4 space-y-3">
+            <!-- 流程状态 chips（点击即查） -->
+            <div class="flex flex-wrap items-center gap-2" role="tablist" :aria-label="copy.filters.flowStatus">
+              <span class="ui-label w-full sm:w-auto sm:shrink-0">{{ copy.filters.flowStatus }}</span>
+              <button
+                v-for="chip in statusOptions"
+                :key="chip.value || 'all'"
+                type="button"
+                role="tab"
+                :aria-selected="statusFilter === chip.value"
+                class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+                :class="statusFilter === chip.value
+                  ? 'bg-accent-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+                @click="selectStatusChip(chip.value)"
+              >
+                {{ chip.label }}
+              </button>
+            </div>
+
+            <!-- 成绩状态 chips（点击即查） -->
+            <div class="flex flex-wrap items-center gap-2" role="tablist" :aria-label="copy.filters.resultStatus">
+              <span class="ui-label w-full sm:w-auto sm:shrink-0">{{ copy.filters.resultStatus }}</span>
+              <button
+                v-for="chip in resultOptions"
+                :key="chip.value || 'all'"
+                type="button"
+                role="tab"
+                :aria-selected="resultStatusFilter === chip.value"
+                class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+                :class="resultStatusFilter === chip.value
+                  ? 'bg-accent-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+                @click="selectResultChip(chip.value)"
+              >
+                {{ chip.label }}
+              </button>
+            </div>
+
+            <!-- 考生选择 + 更多筛选 + 查询 -->
+            <div class="grid gap-3 md:grid-cols-[minmax(0,420px)_auto_auto] md:items-end">
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.candidateUlid }}</span>
+                <CandidatePicker v-model="candidateFilter" @update:model-value="() => search()" />
+              </label>
+              <button
+                class="ui-btn ui-btn-ghost md:self-end"
+                type="button"
+                :aria-expanded="advancedFiltersOpen"
+                @click="advancedFiltersOpen = !advancedFiltersOpen"
+              >
+                <Filter class="h-4 w-4" />
+                {{ common.advancedFilters }}
+                <ChevronDown class="h-4 w-4 transition-transform duration-200" :class="advancedFiltersOpen ? 'rotate-180' : ''" />
+              </button>
+              <button class="ui-btn ui-btn-primary md:self-end" type="button" @click="search">
+                <Search class="h-4 w-4" />
+                {{ copy.filters.search }}
+              </button>
+            </div>
+
+            <!-- 更多筛选折叠区：确认号 / 课程单元 ULID -->
+            <div v-if="advancedFiltersOpen" class="grid gap-3 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5 md:grid-cols-2">
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.confirmationNumber }}</span>
+                <div class="relative">
+                  <input v-model="confirmationFilter" class="ui-input pr-9" :placeholder="copy.filters.confirmationPlaceholder" @keyup.enter="search" />
+                  <button
+                    v-if="confirmationFilter"
+                    class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
+                    type="button"
+                    :aria-label="copy.filters.clearInput"
+                    :title="copy.filters.clearInput"
+                    @click="clearConfirmationSearch"
+                  >
+                    <X class="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </label>
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.courseUnitUlid }}</span>
+                <div class="relative">
+                  <input v-model="courseUnitFilter" class="ui-input pr-9" :placeholder="copy.filters.courseUnitPlaceholder" @keyup.enter="search" />
+                  <button
+                    v-if="courseUnitFilter"
+                    class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
+                    type="button"
+                    :aria-label="copy.filters.clearInput"
+                    :title="copy.filters.clearInput"
+                    @click="clearCourseUnitSearch"
+                  >
+                    <X class="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -459,49 +521,55 @@ onMounted(() => loadExams(1))
           <p class="text-xs text-slate-400">{{ copy.listDescription }}</p>
         </div>
         <div v-else>
-          <!-- 移动端卡片列表 -->
+          <!-- 移动端卡片列表（整卡可点） -->
           <div class="divide-y divide-slate-100 md:hidden">
             <article
               v-for="exam in exams"
               :key="examUlid(exam)"
-              class="px-4 py-4"
-              :class="examUlid(exam) === selectedExamUlid ? 'bg-accent-50/60' : ''"
+              class="cursor-pointer px-4 py-4 transition-colors duration-150"
+              :class="examUlid(exam) === selectedExamUlid ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
+              role="button"
+              tabindex="0"
+              @click="openExam(exam)"
+              @keydown.enter.prevent="openExam(exam)"
+              @keydown.space.prevent="openExam(exam)"
             >
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="break-words text-sm font-medium text-ink">{{ field(exam, ["exam_code", "program_code", "exam_ulid"]) }}</div>
-                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ examUlid(exam) }}</div>
+                  <div class="mt-0.5"><UlidChip :value="examUlid(exam)" /></div>
                 </div>
                 <span class="ui-badge shrink-0" :class="badgeClass(exam.exam_status)">{{ examStatusLabel(exam.exam_status) }}</span>
               </div>
               <div class="mt-3 divide-y divide-slate-100 text-sm">
                 <div class="flex items-start justify-between gap-3 py-2">
                   <span class="ui-label shrink-0">{{ copy.columns.candidate }}</span>
-                  <span class="min-w-0 text-right">
-                    <span class="block break-words text-slate-700">{{ candidateDisplay(exam) }}</span>
-                    <span v-if="candidateIdentifier(exam)" class="tnum block break-all text-xs text-slate-400">{{ candidateIdentifier(exam) }}</span>
+                  <span class="flex min-w-0 flex-col items-end gap-0.5 text-right">
+                    <span class="break-words text-slate-700">{{ candidateDisplay(exam) }}</span>
+                    <UlidChip :value="candidateIdentifier(exam)" />
                   </span>
                 </div>
                 <div class="flex items-center justify-between gap-3 py-2">
                   <span class="ui-label shrink-0">{{ copy.columns.result }}</span>
                   <span class="ui-badge border-slate-200 bg-slate-50 text-slate-600">{{ resultStatusLabel(exam.result_status, exam.is_passed) }}</span>
                 </div>
-                <div class="flex items-start justify-between gap-3 py-2">
+                <div class="flex items-center justify-between gap-3 py-2">
                   <span class="ui-label shrink-0">{{ copy.columns.confirmation }}</span>
-                  <span class="tnum break-all text-right text-slate-700">{{ label(exam.confirmation_number) }}</span>
+                  <UlidChip :value="String(exam.confirmation_number || '')" />
                 </div>
                 <div class="flex items-center justify-between gap-3 py-2">
                   <span class="ui-label shrink-0">{{ copy.columns.appointment }}</span>
                   <span class="tnum text-right text-slate-700">{{ formatDate(String(exam.appointment_start_time || "")) || "-" }}</span>
                 </div>
               </div>
-              <button class="ui-btn ui-btn-secondary mt-3 w-full" type="button" @click="openExam(exam)">
+              <div class="mt-2 flex items-center justify-end gap-1.5 text-sm font-medium text-accent-700">
                 {{ copy.viewDetails }}
-              </button>
+                <ChevronRight class="h-4 w-4" />
+              </div>
             </article>
           </div>
 
-          <!-- 桌面端表格 -->
+          <!-- 桌面端表格（整行可点） -->
           <div class="hidden overflow-x-auto md:block">
             <table class="w-full min-w-[1120px] text-left text-sm">
               <thead class="ui-table-head">
@@ -512,38 +580,42 @@ onMounted(() => loadExams(1))
                   <th class="ui-th">{{ copy.columns.confirmation }}</th>
                   <th class="ui-th w-36 whitespace-nowrap">{{ copy.columns.appointment }}</th>
                   <th class="ui-th w-28 whitespace-nowrap">{{ copy.columns.status }}</th>
-                  <th class="ui-th w-28 whitespace-nowrap text-right">{{ copy.columns.action }}</th>
+                  <th class="ui-th w-16 whitespace-nowrap text-right">{{ copy.columns.action }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr
                   v-for="exam in exams"
                   :key="examUlid(exam)"
-                  class="transition-colors duration-150 hover:bg-slate-50"
+                  class="cursor-pointer transition-colors duration-150 hover:bg-slate-50"
                   :class="examUlid(exam) === selectedExamUlid ? 'bg-accent-50/60' : ''"
+                  role="button"
+                  tabindex="0"
+                  :aria-label="copy.viewDetails"
+                  @click="openExam(exam)"
+                  @keydown.enter.prevent="openExam(exam)"
+                  @keydown.space.prevent="openExam(exam)"
                 >
                   <td class="ui-td">
                     <div class="font-medium text-ink">{{ field(exam, ["exam_code", "program_code", "exam_ulid"]) }}</div>
-                    <div class="tnum max-w-[220px] truncate text-xs text-slate-400">{{ examUlid(exam) }}</div>
+                    <div class="mt-0.5"><UlidChip :value="examUlid(exam)" /></div>
                   </td>
                   <td class="ui-td">
                     <div class="font-medium text-ink">{{ candidateDisplay(exam) }}</div>
-                    <div v-if="candidateIdentifier(exam)" class="tnum max-w-[220px] truncate text-xs text-slate-400">{{ candidateIdentifier(exam) }}</div>
+                    <div class="mt-0.5"><UlidChip :value="candidateIdentifier(exam)" /></div>
                   </td>
                   <td class="ui-td w-32 whitespace-nowrap">
                     <span class="ui-badge border-slate-200 bg-slate-50 text-slate-600">{{ resultStatusLabel(exam.result_status, exam.is_passed) }}</span>
                   </td>
                   <td class="ui-td">
-                    <span class="tnum break-all text-xs text-slate-600">{{ label(exam.confirmation_number) }}</span>
+                    <UlidChip :value="String(exam.confirmation_number || '')" />
                   </td>
                   <td class="ui-td tnum w-36 whitespace-nowrap text-slate-600">{{ formatDate(String(exam.appointment_start_time || "")) || "-" }}</td>
                   <td class="ui-td w-28 whitespace-nowrap">
                     <span class="ui-badge" :class="badgeClass(exam.exam_status)">{{ examStatusLabel(exam.exam_status) }}</span>
                   </td>
-                  <td class="ui-td w-28 whitespace-nowrap text-right">
-                    <button class="ui-btn ui-btn-secondary" type="button" @click="openExam(exam)">
-                      {{ copy.viewDetails }}
-                    </button>
+                  <td class="ui-td w-16 whitespace-nowrap text-right">
+                    <ChevronRight class="ml-auto h-4 w-4 text-slate-300" />
                   </td>
                 </tr>
               </tbody>
@@ -573,14 +645,28 @@ onMounted(() => loadExams(1))
                   <h2 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h2>
                   <p class="mt-0.5 text-xs text-slate-400">{{ copy.detailDescription }}</p>
                 </div>
-                <button
-                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                  type="button"
-                  :aria-label="copy.close"
-                  @click="closeDetailDialog"
-                >
-                  <X class="h-4 w-4" />
-                </button>
+                <!-- 头部操作区：同步考试结果 + 关闭 -->
+                <div class="ml-auto flex shrink-0 items-center gap-2">
+                  <button
+                    v-if="selectedExamUlid"
+                    class="ui-btn ui-btn-primary px-2.5 sm:px-3.5"
+                    type="button"
+                    :disabled="actionLoading"
+                    @click="syncExamResult"
+                  >
+                    <Loader2 v-if="actionLoading" class="h-4 w-4 animate-spin" />
+                    <PlayCircle v-else class="h-4 w-4" />
+                    <span class="hidden sm:inline">{{ copy.syncResult }}</span>
+                  </button>
+                  <button
+                    class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                    type="button"
+                    :aria-label="copy.close"
+                    @click="closeDetailDialog"
+                  >
+                    <X class="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               <div class="ui-modal-body">
@@ -595,7 +681,7 @@ onMounted(() => loadExams(1))
                       <div class="min-w-0">
                         <p class="text-xs font-medium text-accent-700">{{ copy.currentExam }}</p>
                         <h3 class="mt-1 break-all text-lg font-semibold tracking-tight text-ink">{{ field(detail || selectedSummary, ["exam_code", "exam_ulid"]) }}</h3>
-                        <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ selectedExamUlid }}</p>
+                        <div class="mt-1"><UlidChip :value="selectedExamUlid" /></div>
                       </div>
                       <span class="ui-badge shrink-0" :class="badgeClass((detail || selectedSummary)?.exam_status)">
                         {{ examStatusLabel((detail || selectedSummary)?.exam_status) }}
@@ -609,11 +695,23 @@ onMounted(() => loadExams(1))
                       <div class="grid gap-3">
                         <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                           <div class="ui-label">{{ copy.labels.pipeline }}</div>
-                          <div class="tnum mt-1 break-all text-sm text-slate-700">{{ field(detail, ["pipeline_ulid"]) }}</div>
+                          <div class="mt-1 flex flex-wrap items-center gap-2">
+                            <UlidChip :value="rawField(detail, ['pipeline_ulid'])" />
+                            <RouterLink
+                              v-if="detailCandidateUlid"
+                              :to="{ path: '/prog', query: { candidate: detailCandidateUlid } }"
+                              class="inline-flex items-center gap-1 text-sm text-slate-700 underline decoration-dashed decoration-slate-300 underline-offset-4 transition-colors duration-150 hover:text-accent-700 hover:decoration-accent-400"
+                              :title="t.progAdmin.title"
+                              @click.stop
+                            >
+                              {{ common.openLink }}
+                              <ArrowUpRight class="h-3.5 w-3.5 text-slate-400" />
+                            </RouterLink>
+                          </div>
                         </div>
                         <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                           <div class="ui-label">{{ copy.labels.courseUnit }}</div>
-                          <div class="tnum mt-1 break-all text-sm text-slate-700">{{ field(detail, ["course_unit_ulid"]) }}</div>
+                          <div class="mt-1"><UlidChip :value="rawField(detail, ['course_unit_ulid'])" /></div>
                         </div>
                         <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                           <div class="ui-label">{{ copy.labels.certification }}</div>
@@ -635,7 +733,7 @@ onMounted(() => loadExams(1))
                         </div>
                         <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5 sm:col-span-2">
                           <div class="ui-label">{{ copy.labels.candidateUlid }}</div>
-                          <div class="tnum mt-1 break-all text-sm text-slate-700">{{ field(detail || selectedSummary, ["candidate_ulid"]) }}</div>
+                          <div class="mt-1"><UlidChip :value="detailCandidateUlid" /></div>
                         </div>
                       </div>
                     </article>
@@ -647,7 +745,7 @@ onMounted(() => loadExams(1))
                       <div class="grid gap-3 sm:grid-cols-2">
                         <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                           <div class="ui-label">{{ copy.labels.confirmationNumber }}</div>
-                          <div class="tnum mt-1 break-all text-sm text-slate-700">{{ field(detail || selectedSummary, ["confirmation_number"]) }}</div>
+                          <div class="mt-1"><UlidChip :value="rawField(detail || selectedSummary, ['confirmation_number'])" /></div>
                         </div>
                         <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                           <div class="ui-label">{{ copy.labels.site }}</div>
@@ -688,52 +786,39 @@ onMounted(() => loadExams(1))
                     </article>
                   </div>
 
-                  <!-- 状态流转 -->
+                  <!-- 状态流转：竖向时间线 -->
                   <article>
                     <div class="mb-3">
                       <h4 class="text-[15px] font-semibold text-ink">{{ copy.sections.transitions }}</h4>
                       <p class="mt-0.5 text-xs text-slate-400">{{ copy.transitionsDescription }}</p>
                     </div>
-                    <div v-if="!transitions.length" class="ui-empty">
+                    <div v-if="!sortedTransitions.length" class="ui-empty">
                       <div class="ui-empty-icon">
                         <History class="h-5 w-5" />
                       </div>
                       <p class="text-sm font-medium text-slate-600">{{ copy.emptyTransitions }}</p>
                     </div>
-                    <div v-else class="overflow-hidden rounded-lg ring-1 ring-slate-900/5">
-                      <div class="divide-y divide-slate-100">
-                        <div
-                          v-for="transition in transitions"
-                          :key="String(transition.msg_fp || transition.transitioned_at)"
-                          class="grid gap-3 px-4 py-4 lg:grid-cols-[160px_minmax(0,1fr)_180px]"
-                        >
-                          <div>
-                            <span class="ui-badge border-slate-200 bg-slate-50 text-slate-600">{{ transitionStatusTypeLabel(transition.status_type) }}</span>
-                            <p class="mt-2 text-sm font-medium text-ink">{{ transitionEventLabel(transition.event_type) }}</p>
-                          </div>
-                          <div class="min-w-0">
-                            <p class="text-sm font-medium text-slate-700">{{ transitionStatusLabel(transition, transition.from_status) }} → {{ transitionStatusLabel(transition, transition.to_status) }}</p>
-                            <p class="tnum mt-1 break-all text-xs text-slate-400">{{ label(transition.msg_fp) }}</p>
-                          </div>
-                          <div class="tnum text-sm text-slate-500">{{ formatDate(String(transition.transitioned_at || transition.created_at || "")) || "-" }}</div>
+                    <ol v-else class="relative ml-1.5 border-l border-slate-200 pl-5">
+                      <li
+                        v-for="(transition, index) in sortedTransitions"
+                        :key="String(transition.msg_fp || transition.transitioned_at || index)"
+                        class="relative pb-5 last:pb-0"
+                      >
+                        <span
+                          class="absolute -left-[26px] top-1 h-3 w-3 rounded-full ring-4 ring-white"
+                          :class="index === 0 ? 'bg-accent-500 shadow-[0_0_0_3px_var(--color-accent-50)]' : 'bg-slate-300'"
+                        />
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="text-sm font-medium" :class="index === 0 ? 'text-ink' : 'text-slate-600'">{{ transitionEventLabel(transition.event_type) }}</span>
+                          <span class="ui-badge border-slate-200 bg-slate-50 text-slate-600">{{ transitionStatusTypeLabel(transition.status_type) }}</span>
                         </div>
-                      </div>
-                    </div>
+                        <p class="mt-1 text-sm text-slate-700">{{ transitionStatusLabel(transition, transition.from_status) }} → {{ transitionStatusLabel(transition, transition.to_status) }}</p>
+                        <p class="tnum mt-0.5 text-xs text-slate-400">{{ formatDate(String(transition.transitioned_at || transition.created_at || "")) || "-" }}</p>
+                        <div v-if="transition.msg_fp" class="mt-1"><UlidChip :value="String(transition.msg_fp)" /></div>
+                      </li>
+                    </ol>
                   </article>
                 </div>
-              </div>
-
-              <div v-if="selectedExamUlid" class="ui-modal-foot">
-                <button
-                  class="ui-btn ui-btn-primary w-full sm:w-auto"
-                  type="button"
-                  :disabled="actionLoading"
-                  @click="syncExamResult"
-                >
-                  <Loader2 v-if="actionLoading" class="h-4 w-4 animate-spin" />
-                  <PlayCircle v-else class="h-4 w-4" />
-                  {{ copy.syncResult }}
-                </button>
               </div>
             </div>
           </Transition>

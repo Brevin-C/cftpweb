@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { FileText, Inbox, Loader2, RefreshCw, Search, X } from "lucide-vue-next"
-import { computed, onMounted, ref } from "vue"
+import { ChevronDown, ChevronRight, FileText, Filter, Inbox, Loader2, RefreshCw, Search, X } from "lucide-vue-next"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, humanizeKey, type JsonRecord } from "@/lib/display"
 import { useAdminLanguage } from "@/lib/language"
@@ -10,6 +11,8 @@ const pageSize = 20
 
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.auditLogs)
+const common = computed(() => t.value.common)
+const advancedFiltersOpen = ref(false)
 const logs = ref<JsonRecord[]>([])
 const selected = ref<JsonRecord | null>(null)
 const detail = ref<JsonRecord | null>(null)
@@ -37,7 +40,31 @@ const filters = ref({
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 const canPrevious = computed(() => page.value > 1)
 const canNext = computed(() => hasMore.value)
-const detailEntries = computed(() => Object.entries(detail.value || {}))
+
+type DetailEntryKind = "json" | "ulid" | "text"
+
+// 详情字段分类：JSON 值折叠展示、ID 值 UlidChip 化、其余按文本渲染（纯前端展示逻辑）
+const detailEntries = computed(() =>
+  Object.entries(detail.value || {}).map(([key, value]) => {
+    let kind: DetailEntryKind = "text"
+    const text = prettyValue(value)
+    if (isJsonValue(value)) {
+      kind = "json"
+    } else if (/(_ulid|_id)$/.test(key) && typeof value === "string" && value.trim()) {
+      kind = "ulid"
+    }
+    return { key, label: humanizeKey(key), kind, text, raw: value }
+  }),
+)
+
+function isJsonValue(value: unknown) {
+  if (value && typeof value === "object") return true
+  if (typeof value === "string") {
+    const trimmed = value.trim()
+    return trimmed.startsWith("{") || trimmed.startsWith("[")
+  }
+  return false
+}
 
 function asRecordList(value: unknown) {
   return Array.isArray(value) ? value.filter((item): item is JsonRecord => !!item && typeof item === "object" && !Array.isArray(item)) : []
@@ -159,6 +186,49 @@ function resetAndLoad() {
   void load()
 }
 
+// P7：关键词 250ms debounce 自动查询；回车/查询按钮立即执行并清掉待触发的定时器
+let keywordTimer: number | undefined
+
+function searchNow() {
+  if (keywordTimer) {
+    window.clearTimeout(keywordTimer)
+    keywordTimer = undefined
+  }
+  resetAndLoad()
+}
+
+watch(
+  () => filters.value.keyword,
+  () => {
+    if (keywordTimer) window.clearTimeout(keywordTimer)
+    keywordTimer = window.setTimeout(() => {
+      keywordTimer = undefined
+      resetAndLoad()
+    }, 250)
+  },
+)
+
+onBeforeUnmount(() => {
+  if (keywordTimer) window.clearTimeout(keywordTimer)
+})
+
+// 列表展示辅助：资源名 / 资源 ID / 操作人（ID 一律 UlidChip 化）
+function resourceName(record: JsonRecord) {
+  return fieldText(record, ["resource_display_name"], "")
+}
+
+function resourceIdValue(record: JsonRecord) {
+  return fieldText(record, ["resource_id", "audit_ulid", "auditUlid", "id"], "")
+}
+
+function operatorName(record: JsonRecord) {
+  return fieldText(record, ["operator_name"], "")
+}
+
+function operatorIdValue(record: JsonRecord) {
+  return fieldText(record, ["operator_id"], "")
+}
+
 async function openDetail(record: JsonRecord) {
   const id = auditId(record)
   if (!id) return
@@ -218,51 +288,69 @@ onMounted(load)
             </div>
             <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
           </div>
-          <!-- 筛选区 -->
-          <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.keyword }}</span>
-              <div class="relative">
-                <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input v-model="filters.keyword" class="ui-input pl-9" :placeholder="copy.placeholders.keyword" @keydown.enter="resetAndLoad" />
-              </div>
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.sourceService }}</span>
-              <input v-model="filters.source_service" class="ui-input" :placeholder="copy.placeholders.sourceService" @keydown.enter="resetAndLoad" />
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.action }}</span>
-              <input v-model="filters.action" class="ui-input" :placeholder="copy.placeholders.action" @keydown.enter="resetAndLoad" />
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.status }}</span>
-              <input v-model="filters.status" class="ui-input" :placeholder="copy.placeholders.status" @keydown.enter="resetAndLoad" />
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.operator }}</span>
-              <input v-model="filters.operator_id" class="ui-input" :placeholder="copy.placeholders.operator" @keydown.enter="resetAndLoad" />
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.resourceType }}</span>
-              <input v-model="filters.resource_type" class="ui-input" :placeholder="copy.placeholders.resourceType" @keydown.enter="resetAndLoad" />
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.resourceId }}</span>
-              <input v-model="filters.resource_id" class="ui-input" :placeholder="copy.placeholders.resourceId" @keydown.enter="resetAndLoad" />
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.startTime }}</span>
-              <input v-model="filters.start_time" class="ui-input tnum" type="datetime-local" />
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.endTime }}</span>
-              <input v-model="filters.end_time" class="ui-input tnum" type="datetime-local" />
-            </label>
-            <button class="ui-btn ui-btn-primary self-end" type="button" @click="resetAndLoad">
-              <Search class="h-4 w-4" />
-              {{ copy.search }}
-            </button>
+          <!-- 筛选区：高频条件直陈，低频条件收进「更多筛选」折叠区 -->
+          <div class="mt-4 space-y-3">
+            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.keyword }}</span>
+                <div class="relative">
+                  <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input v-model="filters.keyword" class="ui-input pl-9" :placeholder="copy.placeholders.keyword" @keydown.enter="searchNow" />
+                </div>
+              </label>
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.sourceService }}</span>
+                <input v-model="filters.source_service" class="ui-input" :placeholder="copy.placeholders.sourceService" @keydown.enter="searchNow" />
+              </label>
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.action }}</span>
+                <input v-model="filters.action" class="ui-input" :placeholder="copy.placeholders.action" @keydown.enter="searchNow" />
+              </label>
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.status }}</span>
+                <input v-model="filters.status" class="ui-input" :placeholder="copy.placeholders.status" @keydown.enter="searchNow" />
+              </label>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                class="ui-btn ui-btn-ghost"
+                type="button"
+                :aria-expanded="advancedFiltersOpen"
+                @click="advancedFiltersOpen = !advancedFiltersOpen"
+              >
+                <Filter class="h-4 w-4" />
+                {{ common.advancedFilters }}
+                <ChevronDown class="h-4 w-4 transition-transform duration-200" :class="advancedFiltersOpen ? 'rotate-180' : ''" />
+              </button>
+              <button class="ui-btn ui-btn-primary" type="button" @click="searchNow">
+                <Search class="h-4 w-4" />
+                {{ copy.search }}
+              </button>
+            </div>
+
+            <div v-if="advancedFiltersOpen" class="grid gap-3 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5 md:grid-cols-2 xl:grid-cols-3">
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.operator }}</span>
+                <input v-model="filters.operator_id" class="ui-input" :placeholder="copy.placeholders.operator" @keydown.enter="searchNow" />
+              </label>
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.resourceType }}</span>
+                <input v-model="filters.resource_type" class="ui-input" :placeholder="copy.placeholders.resourceType" @keydown.enter="searchNow" />
+              </label>
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.resourceId }}</span>
+                <input v-model="filters.resource_id" class="ui-input" :placeholder="copy.placeholders.resourceId" @keydown.enter="searchNow" />
+              </label>
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.startTime }}</span>
+                <input v-model="filters.start_time" class="ui-input tnum" type="datetime-local" />
+              </label>
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.endTime }}</span>
+                <input v-model="filters.end_time" class="ui-input tnum" type="datetime-local" />
+              </label>
+            </div>
           </div>
         </div>
 
@@ -293,7 +381,10 @@ onMounted(load)
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="break-words text-sm font-medium text-ink">{{ fieldText(item, ["summary_text", "action"]) }}</div>
-                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ fieldText(item, ["resource_display_name", "resource_id", "audit_ulid"]) }}</div>
+                  <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
+                    <span v-if="resourceName(item)" class="break-words text-xs text-slate-500">{{ resourceName(item) }}</span>
+                    <UlidChip :value="resourceIdValue(item)" />
+                  </div>
                 </div>
                 <span class="ui-badge shrink-0" :class="statusBadgeClass(fieldText(item, ['status']))">{{ fieldText(item, ["status"]) }}</span>
               </div>
@@ -306,9 +397,10 @@ onMounted(load)
                   <span class="ui-label shrink-0">{{ copy.columns.service }}</span>
                   <span class="break-all text-right text-slate-700">{{ fieldText(item, ["source_service"]) }}</span>
                 </div>
-                <div class="flex items-start justify-between gap-3 py-2">
+                <div class="flex items-center justify-between gap-3 py-2">
                   <span class="ui-label shrink-0">{{ copy.columns.operator }}</span>
-                  <span class="tnum break-all text-right text-slate-700">{{ fieldText(item, ["operator_name", "operator_id"]) }}</span>
+                  <span v-if="operatorName(item)" class="break-all text-right text-slate-700">{{ operatorName(item) }}</span>
+                  <UlidChip v-else :value="operatorIdValue(item)" />
                 </div>
               </div>
             </article>
@@ -325,17 +417,18 @@ onMounted(load)
                 <th class="ui-th">{{ copy.columns.summary }}</th>
                 <th class="ui-th w-44 whitespace-nowrap">{{ copy.columns.operator }}</th>
                 <th class="ui-th w-28 whitespace-nowrap">{{ copy.columns.status }}</th>
+                <th class="ui-th w-10"><span class="sr-only">{{ copy.detailTitle }}</span></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="loading">
-                <td colspan="5" class="px-4 py-12 text-center text-sm text-slate-400">
+                <td colspan="6" class="px-4 py-12 text-center text-sm text-slate-400">
                   <Loader2 class="mr-2 inline h-4 w-4 animate-spin text-accent-500" />
                   {{ copy.loading }}
                 </td>
               </tr>
               <tr v-else-if="!logs.length">
-                <td colspan="5">
+                <td colspan="6">
                   <div class="ui-empty">
                     <div class="ui-empty-icon">
                       <Inbox class="h-5 w-5" />
@@ -360,11 +453,20 @@ onMounted(load)
                   <td class="ui-td w-32 whitespace-nowrap text-slate-600">{{ fieldText(item, ["source_service"]) }}</td>
                   <td class="ui-td">
                     <div class="break-words font-medium text-ink">{{ fieldText(item, ["summary_text", "action"]) }}</div>
-                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ fieldText(item, ["resource_display_name", "resource_id", "audit_ulid"]) }}</div>
+                    <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span v-if="resourceName(item)" class="break-words text-xs text-slate-500">{{ resourceName(item) }}</span>
+                      <UlidChip :value="resourceIdValue(item)" />
+                    </div>
                   </td>
-                  <td class="ui-td tnum w-44 break-all text-slate-600">{{ fieldText(item, ["operator_name", "operator_id"]) }}</td>
+                  <td class="ui-td w-44 break-all text-slate-600">
+                    <span v-if="operatorName(item)">{{ operatorName(item) }}</span>
+                    <UlidChip v-else :value="operatorIdValue(item)" />
+                  </td>
                   <td class="ui-td w-28 whitespace-nowrap">
                     <span class="ui-badge" :class="statusBadgeClass(fieldText(item, ['status']))">{{ fieldText(item, ["status"]) }}</span>
+                  </td>
+                  <td class="ui-td w-10 text-right">
+                    <ChevronRight class="ml-auto h-3.5 w-3.5 text-slate-300" />
                   </td>
                 </tr>
               </template>
@@ -400,7 +502,7 @@ onMounted(load)
                   </span>
                   <div class="min-w-0">
                     <h3 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h3>
-                    <p class="tnum mt-0.5 truncate text-xs text-slate-400">{{ auditId(selected) }}</p>
+                    <div class="mt-1"><UlidChip :value="auditId(selected)" /></div>
                   </div>
                 </div>
                 <button
@@ -441,9 +543,17 @@ onMounted(load)
                     {{ copy.detailFields }}
                   </div>
                   <div class="divide-y divide-slate-100 px-4">
-                    <div v-for="[key, value] in detailEntries" :key="key" class="grid gap-2 py-3 text-sm md:grid-cols-[170px_1fr]">
-                      <div class="ui-label pt-0.5">{{ humanizeKey(key) }}</div>
-                      <pre class="tnum whitespace-pre-wrap break-words font-sans text-sm text-slate-700">{{ prettyValue(value) }}</pre>
+                    <div v-for="entry in detailEntries" :key="entry.key" class="grid gap-2 py-3 text-sm md:grid-cols-[170px_1fr]">
+                      <div class="ui-label pt-0.5">{{ entry.label }}</div>
+                      <!-- JSON 值折叠展示，避免撑爆详情 -->
+                      <details v-if="entry.kind === 'json'" class="min-w-0">
+                        <summary class="cursor-pointer select-none text-sm font-medium text-slate-700 transition-colors duration-150 hover:text-ink">{{ entry.label }}</summary>
+                        <pre class="dark-scroll tnum mt-2 max-h-80 overflow-auto rounded-lg bg-sidebar p-4 font-mono text-xs leading-6 text-slate-200">{{ entry.text }}</pre>
+                      </details>
+                      <div v-else-if="entry.kind === 'ulid'" class="min-w-0">
+                        <UlidChip :value="String(entry.raw)" :truncate="false" />
+                      </div>
+                      <pre v-else class="tnum whitespace-pre-wrap break-words font-sans text-sm text-slate-700">{{ entry.text }}</pre>
                     </div>
                   </div>
                 </div>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Loader2, RefreshCw, RotateCcw, Search, Webhook, X } from "lucide-vue-next"
+import { ChevronRight, Loader2, RefreshCw, RotateCcw, Webhook, X } from "lucide-vue-next"
 import { computed, onMounted, ref } from "vue"
 import { toast } from "vue-sonner"
 import JsonPreview from "@/components/JsonPreview.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, humanizeKey, isPrimitive, type JsonRecord } from "@/lib/display"
@@ -37,13 +38,27 @@ const summaryFields = computed(() => {
   return [
     { label: copy.value.summaryLabels.meaning, value: eventTitle(record) },
     { label: copy.value.summaryLabels.status, value: statusText(messageStatus(record)) },
-    { label: copy.value.summaryLabels.confirmationNumber, value: fieldText(record, ["confirmation_number"]) },
-    { label: copy.value.summaryLabels.examId, value: fieldText(record, ["exam_ulid", "exam_id"]) },
+    { label: copy.value.summaryLabels.confirmationNumber, value: fieldText(record, ["confirmation_number"]), ulid: true },
+    { label: copy.value.summaryLabels.examId, value: fieldText(record, ["exam_ulid", "exam_id"]), ulid: true },
     { label: copy.value.summaryLabels.eventTime, value: formatDate(fieldText(record, ["event_timestamp"])) || "-" },
     { label: copy.value.summaryLabels.processedTime, value: formatDate(fieldText(record, ["processed_at"])) || "-" },
-    { label: copy.value.summaryLabels.webhookMessageId, value: fieldText(record, ["webhook_msg_id", "id"]) },
+    { label: copy.value.summaryLabels.webhookMessageId, value: fieldText(record, ["webhook_msg_id", "id"]), ulid: true },
   ]
 })
+
+// P7：状态筛选 chips 化，点击即查（复用已有 status 字段与 search 函数）
+const statusChips = computed(() => [
+  { value: "", label: copy.value.allStatus },
+  { value: "PROCESSED", label: copy.value.statusOptions.processed },
+  { value: "SKIPPED", label: copy.value.statusOptions.skipped },
+  { value: "FAILED", label: copy.value.statusOptions.failed },
+  { value: "PENDING", label: copy.value.statusOptions.pending },
+])
+
+function selectStatusChip(value: string) {
+  status.value = value
+  search()
+}
 const detailFields = computed(() => {
   if (!activeDetail.value) return []
   return Object.entries(activeDetail.value)
@@ -111,12 +126,14 @@ function eventDescription(message: JsonRecord | null | undefined) {
   return copy.value.eventDescriptions.fallback
 }
 
-function messageSubtitle(message: JsonRecord) {
+// 副行改为「前缀标签 + UlidChip」结构，长编号可复制
+function subtitleParts(message: JsonRecord) {
   const confirmation = fieldText(message, ["confirmation_number"])
+  if (confirmation !== "-") return { label: copy.value.subtitlePrefix.confirmation, value: confirmation }
   const examId = fieldText(message, ["exam_ulid", "exam_id"])
-  if (confirmation !== "-") return `${copy.value.subtitlePrefix.confirmation}${confirmation}`
-  if (examId !== "-") return `${copy.value.subtitlePrefix.exam}${examId}`
-  return `${copy.value.subtitlePrefix.message}${fieldText(message, ["webhook_msg_id", "id"])}`
+  if (examId !== "-") return { label: copy.value.subtitlePrefix.exam, value: examId }
+  const messageId = fieldText(message, ["webhook_msg_id", "id"])
+  return { label: copy.value.subtitlePrefix.message, value: messageId === "-" ? "" : messageId }
 }
 
 function statusText(value: unknown) {
@@ -296,20 +313,24 @@ onMounted(() => load(1))
             </div>
             <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
           </div>
-          <!-- 筛选区 -->
-          <form class="mt-4 grid gap-3 md:grid-cols-[260px_auto]" @submit.prevent="search">
-            <select v-model="status" class="ui-input">
-              <option value="">{{ copy.allStatus }}</option>
-              <option value="PROCESSED">{{ copy.statusOptions.processed }}</option>
-              <option value="SKIPPED">{{ copy.statusOptions.skipped }}</option>
-              <option value="FAILED">{{ copy.statusOptions.failed }}</option>
-              <option value="PENDING">{{ copy.statusOptions.pending }}</option>
-            </select>
-            <button class="ui-btn ui-btn-primary" type="submit">
-              <Search class="h-4 w-4" />
-              {{ copy.search }}
+          <!-- 筛选区：处理状态 chips 化，点击即查 -->
+          <div class="mt-4 flex flex-wrap items-center gap-2" role="tablist" :aria-label="copy.allStatus">
+            <button
+              v-for="chip in statusChips"
+              :key="chip.value || 'all'"
+              type="button"
+              role="tab"
+              :aria-selected="status === chip.value"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+              :class="status === chip.value
+                ? 'bg-accent-600 text-white shadow-sm'
+                : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+              :disabled="loading"
+              @click="selectStatusChip(chip.value)"
+            >
+              {{ chip.label }}
             </button>
-          </form>
+          </div>
         </div>
 
         <!-- 移动端卡片列表 -->
@@ -339,7 +360,10 @@ onMounted(() => load(1))
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="break-words text-sm font-medium text-ink">{{ messageTitle(message) }}</div>
-                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ messageSubtitle(message) }}</div>
+                  <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1">
+                    <span class="text-xs text-slate-400">{{ subtitleParts(message).label }}</span>
+                    <UlidChip :value="subtitleParts(message).value" />
+                  </div>
                 </div>
                 <span class="ui-badge shrink-0" :class="badgeClass(messageStatus(message))">{{ statusText(messageStatus(message)) }}</span>
               </div>
@@ -349,7 +373,10 @@ onMounted(() => load(1))
                   <span class="tnum break-all text-right text-slate-700">{{ formatDate(message.created_at) || copy.noCreatedAt }}</span>
                 </div>
               </div>
-              <button class="ui-btn ui-btn-secondary mt-3 w-full" type="button" @click.stop="loadDetail(message)">{{ copy.viewDetails }}</button>
+              <div class="mt-2 flex items-center justify-end gap-1 text-[13px] font-medium text-accent-700">
+                {{ copy.viewDetails }}
+                <ChevronRight class="h-3.5 w-3.5" />
+              </div>
             </article>
           </div>
         </div>
@@ -396,20 +423,20 @@ onMounted(() => load(1))
                 >
                   <td class="ui-td">
                     <div class="break-words font-medium text-ink">{{ messageTitle(message) }}</div>
-                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ messageSubtitle(message) }}</div>
+                    <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1">
+                      <span class="text-xs text-slate-400">{{ subtitleParts(message).label }}</span>
+                      <UlidChip :value="subtitleParts(message).value" />
+                    </div>
                   </td>
                   <td class="ui-td w-32 whitespace-nowrap">
                     <span class="ui-badge" :class="badgeClass(messageStatus(message))">{{ statusText(messageStatus(message)) }}</span>
                   </td>
                   <td class="ui-td tnum w-44 whitespace-nowrap text-right text-slate-600">{{ formatDate(message.created_at) || copy.noCreatedAt }}</td>
                   <td class="ui-td w-28 whitespace-nowrap text-right">
-                    <button
-                      class="text-sm font-medium text-accent-700 transition-colors duration-150 hover:text-accent-600 hover:underline"
-                      type="button"
-                      @click.stop="loadDetail(message)"
-                    >
+                    <span class="inline-flex items-center gap-1 text-sm font-medium text-accent-700">
                       {{ copy.viewDetails }}
-                    </button>
+                      <ChevronRight class="h-3.5 w-3.5" />
+                    </span>
                   </td>
                 </tr>
               </template>
@@ -492,7 +519,8 @@ onMounted(() => load(1))
                 <div class="grid gap-3 md:grid-cols-2">
                   <div v-for="field in summaryFields" :key="field.label" class="rounded-lg bg-slate-50 p-3.5 ring-1 ring-slate-900/5">
                     <span class="ui-label">{{ field.label }}</span>
-                    <div class="tnum mt-1 break-words text-sm text-slate-700">{{ field.value }}</div>
+                    <div v-if="field.ulid" class="mt-1"><UlidChip :value="field.value === '-' ? '' : field.value" :truncate="false" /></div>
+                    <div v-else class="tnum mt-1 break-words text-sm text-slate-700">{{ field.value }}</div>
                   </div>
                 </div>
 

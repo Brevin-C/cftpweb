@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { FileText, List, Loader2, Mail, Plus, RefreshCw, Send, Users, X, XCircle } from "lucide-vue-next"
+import { ChevronRight, FileText, List, Loader2, Mail, Plus, RefreshCw, Search, Send, Users, X, XCircle } from "lucide-vue-next"
 import { computed, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
 import JsonPreview from "@/components/JsonPreview.vue"
 import ReadonlyField from "@/components/ReadonlyField.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
@@ -22,6 +23,7 @@ const templates = ref<JsonRecord[]>([])
 const selectedTemplate = ref<JsonRecord | null>(null)
 const templateDialogOpen = ref(false)
 const selectedUserIds = ref<string[]>([])
+const userSearch = ref("")
 const templatePath = ref("")
 const subject = ref("")
 const payload = ref("{\n}")
@@ -38,6 +40,7 @@ const mailStatusDetail = ref<JsonRecord | null>(null)
 const mailDetailLoading = ref(false)
 const mailDetailOpen = ref(false)
 const canceling = ref(false)
+const cancelConfirmOpen = ref(false)
 const stats = ref<JsonRecord | null>(null)
 
 const usersLoading = ref(false)
@@ -62,6 +65,7 @@ const formDescription = ref("")
 const formParameterSchema = ref("{}")
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.mailsAdmin)
+const common = computed(() => t.value.common)
 
 const tabs = computed(() => [
   { key: "send" as const, label: copy.value.tabs.send, icon: Send, count: selectedUserIds.value.length },
@@ -110,6 +114,34 @@ function userEmail(user: JsonRecord) {
 
 function userName(user: JsonRecord) {
   return String(pickFirst(user, ["name", "nickname", "email", "id"]) || userEmail(user) || copy.value.defaults.user)
+}
+
+// 收件人本地搜索：只过滤已加载列表，不发请求
+const filteredUsers = computed(() => {
+  const keyword = userSearch.value.trim().toLowerCase()
+  if (!keyword) return users.value
+  return users.value.filter((user) =>
+    [userName(user), userEmail(user), userId(user)]
+      .some((text) => text.toLowerCase().includes(keyword)),
+  )
+})
+
+function isUserSelected(user: JsonRecord) {
+  return selectedUserIds.value.includes(userId(user))
+}
+
+function userInitial(user: JsonRecord) {
+  return userName(user).trim().charAt(0).toUpperCase()
+}
+
+// 全选 = 并入当前过滤结果，不丢已选
+function selectAllFiltered() {
+  const ids = new Set(selectedUserIds.value)
+  for (const user of filteredUsers.value) {
+    const id = userId(user)
+    if (id) ids.add(id)
+  }
+  selectedUserIds.value = [...ids]
 }
 
 function resolvedTemplate(template: JsonRecord | null | undefined) {
@@ -495,6 +527,16 @@ function closeMailDetail() {
   mailDetailOpen.value = false
 }
 
+// 危险操作规范：取消邮件先弹确认框，确认后才执行
+function requestCancelMail() {
+  if (!mailId(selectedMail.value)) return
+  if (!selectedMailCanCancel.value) {
+    toast.error(copy.value.toasts.cancelNotAllowed)
+    return
+  }
+  cancelConfirmOpen.value = true
+}
+
 async function cancelMail() {
   const id = mailId(selectedMail.value)
   if (!id) return
@@ -506,6 +548,7 @@ async function cancelMail() {
   try {
     await apiClient("/api/mails/cancel", { method: "POST", body: JSON.stringify({ mail_id: id }) })
     toast.success(copy.value.toasts.mailCancelled)
+    cancelConfirmOpen.value = false
     await loadSentMails()
   } catch (err) {
     console.error(err)
@@ -612,28 +655,71 @@ onMounted(async () => {
           <h2 class="text-[15px] font-semibold text-ink">{{ copy.sendTitle }}</h2>
         </div>
         <div class="grid gap-6 p-4 md:p-5 lg:grid-cols-2">
-          <div>
+          <!-- 左栏：收件人选择 -->
+          <div class="min-w-0">
             <div class="mb-1.5 flex items-center justify-between gap-3">
               <span class="ui-label">{{ copy.recipients }}</span>
               <div class="flex items-center gap-3">
-                <button class="text-xs font-medium text-accent-700 transition-colors duration-150 hover:text-accent-600" type="button" @click="selectedUserIds = users.map(userId).filter(Boolean)">{{ copy.selectAll }}</button>
+                <button class="text-xs font-medium text-accent-700 transition-colors duration-150 hover:text-accent-600" type="button" @click="selectAllFiltered">{{ copy.selectAll }}</button>
                 <button class="text-xs font-medium text-slate-500 transition-colors duration-150 hover:text-slate-700" type="button" @click="selectedUserIds = []">{{ copy.clear }}</button>
               </div>
             </div>
-            <div class="max-h-[360px] overflow-y-auto rounded-lg p-1.5 ring-1 ring-slate-200 ring-inset md:max-h-[520px]">
-              <label v-for="user in users" :key="userId(user)" class="flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors duration-150 hover:bg-slate-50">
-                <input v-model="selectedUserIds" class="h-4 w-4 shrink-0 accent-accent-600" type="checkbox" :value="userId(user)" />
-                <span class="min-w-0 truncate text-sm font-medium text-ink">{{ userName(user) }}</span>
-                <span class="break-all text-xs text-slate-400">{{ userEmail(user) }}</span>
-              </label>
-              <div v-if="!users.length" class="ui-empty">
-                <div class="ui-empty-icon"><Users class="h-5 w-5" /></div>
-                <p class="text-sm font-medium text-slate-600">{{ copy.noUsers }}</p>
+            <div class="overflow-hidden rounded-lg ring-1 ring-slate-200 ring-inset">
+              <!-- 吸顶工具行：本地搜索过滤 + 已选 N 徽章 -->
+              <div class="flex items-center gap-2 border-b border-slate-100 bg-white p-2">
+                <div class="relative min-w-0 flex-1">
+                  <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input v-model="userSearch" class="ui-input pl-9 pr-9" :placeholder="common.searchCandidate" />
+                  <button
+                    v-if="userSearch"
+                    class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
+                    type="button"
+                    :aria-label="common.clearSelection"
+                    @click="userSearch = ''"
+                  >
+                    <X class="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <span
+                  class="tnum shrink-0 rounded-md px-2 py-0.5 text-xs font-medium"
+                  :class="selectedUserIds.length ? 'bg-accent-50 text-accent-700' : 'bg-slate-100 text-slate-500'"
+                >
+                  {{ common.selectedCount }} {{ selectedUserIds.length }}
+                </span>
+              </div>
+              <div class="max-h-[320px] overflow-y-auto p-1.5 md:max-h-[480px]">
+                <label
+                  v-for="user in filteredUsers"
+                  :key="userId(user)"
+                  class="flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors duration-150"
+                  :class="isUserSelected(user) ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
+                >
+                  <input v-model="selectedUserIds" class="h-4 w-4 shrink-0 accent-accent-600" type="checkbox" :value="userId(user)" />
+                  <span
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                    :class="isUserSelected(user) ? 'bg-accent-100 text-accent-700' : 'bg-slate-100 text-slate-500'"
+                    aria-hidden="true"
+                  >{{ userInitial(user) }}</span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-medium text-ink">{{ userName(user) }}</span>
+                    <span class="block truncate text-xs text-slate-400">{{ userEmail(user) }}</span>
+                  </span>
+                  <UlidChip :value="userId(user)" />
+                </label>
+                <div v-if="!users.length" class="ui-empty">
+                  <div class="ui-empty-icon"><Users class="h-5 w-5" /></div>
+                  <p class="text-sm font-medium text-slate-600">{{ copy.noUsers }}</p>
+                </div>
+                <div v-else-if="!filteredUsers.length" class="ui-empty">
+                  <div class="ui-empty-icon"><Search class="h-5 w-5" /></div>
+                  <p class="text-sm font-medium text-slate-600">{{ common.noResults }}</p>
+                </div>
               </div>
             </div>
             <p class="tnum mt-2 text-xs text-slate-400">{{ copy.selectedUsers(selectedUserIds.length) }}</p>
           </div>
 
+          <!-- 右栏：模板 / 主题 / Payload / 发送 -->
           <div class="space-y-4">
             <label class="grid gap-1.5">
               <span class="ui-label">{{ copy.template }}</span>
@@ -650,13 +736,16 @@ onMounted(async () => {
             </label>
             <label class="grid gap-1.5">
               <span class="ui-label">{{ templatePath ? copy.payloadLabel : copy.bodyLabel }}</span>
-              <textarea v-model="payload" class="ui-textarea min-h-52 font-mono" />
+              <textarea v-model="payload" class="ui-textarea min-h-52 font-mono" :placeholder="templatePath ? copy.toasts.payloadObjectRequired : copy.toasts.bodyRequired" />
             </label>
-            <button class="ui-btn ui-btn-primary w-full sm:w-auto" :disabled="sending" type="button" @click="sendMail">
-              <Loader2 v-if="sending" class="h-4 w-4 animate-spin" />
-              <Mail v-else class="h-4 w-4" />
-              {{ sending ? copy.sending : copy.sendMail }}
-            </button>
+            <!-- 未选收件人时禁用；原因通过外层 title 提示（禁用按钮不响应 hover） -->
+            <div class="inline-flex w-full sm:w-auto" :title="selectedUserIds.length ? undefined : copy.toasts.recipientsRequired">
+              <button class="ui-btn ui-btn-primary w-full" :disabled="sending || !selectedUserIds.length" type="button" @click="sendMail">
+                <Loader2 v-if="sending" class="h-4 w-4 animate-spin" />
+                <Mail v-else class="h-4 w-4" />
+                {{ sending ? copy.sending : copy.sendMail }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -669,12 +758,24 @@ onMounted(async () => {
               <h2 class="text-[15px] font-semibold text-ink">{{ copy.sentTitle }}</h2>
               <p class="tnum mt-0.5 text-xs text-slate-400">{{ copy.sentDescription(pageSize, total) }}</p>
             </div>
-            <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <span class="tnum rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
-              <select v-model="statusFilter" class="ui-input sm:w-44">
-                <option v-for="option in statusOptions" :key="option.value || 'all'" :value="option.value">{{ option.label }}</option>
-              </select>
-            </div>
+            <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
+          </div>
+          <!-- 高频状态筛选 chips：点击即查 -->
+          <div class="mt-4 flex flex-wrap items-center gap-2" role="tablist">
+            <button
+              v-for="option in statusOptions"
+              :key="option.value || 'all'"
+              type="button"
+              role="tab"
+              :aria-selected="statusFilter === option.value"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+              :class="statusFilter === option.value
+                ? 'bg-accent-600 text-white shadow-sm'
+                : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+              @click="statusFilter = option.value"
+            >
+              {{ option.label }}
+            </button>
           </div>
         </div>
 
@@ -703,7 +804,7 @@ onMounted(async () => {
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="break-words text-sm font-medium text-ink">{{ pickFirst(mail, ["subject", "template_path", "mail_id"]) || copy.defaults.mail }}</div>
-                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.mailIdPrefix }}{{ mailId(mail) || "-" }}</div>
+                  <div class="mt-1"><UlidChip :value="mailId(mail)" /></div>
                 </div>
                 <span class="ui-badge shrink-0" :class="mailBadgeClass(mailStatus(mail))">{{ mailStatusLabel(mailStatus(mail)) }}</span>
               </div>
@@ -733,7 +834,7 @@ onMounted(async () => {
                 <th class="ui-th w-56 whitespace-nowrap">{{ copy.columns.recipient }}</th>
                 <th class="ui-th w-28 whitespace-nowrap">{{ copy.columns.status }}</th>
                 <th class="ui-th tnum w-44 whitespace-nowrap">{{ copy.columns.time }}</th>
-                <th class="ui-th w-28 whitespace-nowrap text-right">{{ copy.columns.action }}</th>
+                <th class="ui-th w-12"><span class="sr-only">{{ copy.columns.action }}</span></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -765,15 +866,15 @@ onMounted(async () => {
                 >
                   <td class="ui-td">
                     <div class="break-words font-medium text-ink">{{ pickFirst(mail, ["subject", "template_path", "mail_id"]) || copy.defaults.mail }}</div>
-                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.mailIdPrefix }}{{ mailId(mail) || "-" }}</div>
+                    <div class="mt-1"><UlidChip :value="mailId(mail)" /></div>
                   </td>
                   <td class="ui-td break-all text-slate-600">{{ pickFirst(mail, ["to_email", "recipient_email", "user_email"]) || "-" }}</td>
                   <td class="ui-td whitespace-nowrap">
                     <span class="ui-badge" :class="mailBadgeClass(mailStatus(mail))">{{ mailStatusLabel(mailStatus(mail)) }}</span>
                   </td>
                   <td class="ui-td tnum whitespace-nowrap text-slate-600">{{ formatDate(String(pickFirst(mail, ["created_at", "sent_at", "updated_at"]) || "")) }}</td>
-                  <td class="ui-td text-right">
-                    <button class="ui-btn ui-btn-secondary" type="button" @click.stop="openMail(mail)">{{ copy.viewDetails }}</button>
+                  <td class="ui-td">
+                    <ChevronRight class="ml-auto h-4 w-4 text-slate-300" aria-hidden="true" />
                   </td>
                 </tr>
               </template>
@@ -878,8 +979,13 @@ onMounted(async () => {
                 <tr
                   v-for="template in templates"
                   :key="pathOf(template)"
-                  class="transition-colors duration-150 hover:bg-slate-50"
+                  class="cursor-pointer transition-colors duration-150 hover:bg-slate-50"
                   :class="pathOf(selectedTemplate) === pathOf(template) ? 'bg-accent-50/60' : ''"
+                  role="button"
+                  tabindex="0"
+                  @click="openTemplateDetail(template)"
+                  @keydown.enter.prevent="openTemplateDetail(template)"
+                  @keydown.space.prevent="openTemplateDetail(template)"
                 >
                   <td class="ui-td">
                     <div class="break-words font-medium text-ink">{{ nameOf(template) }}</div>
@@ -892,8 +998,8 @@ onMounted(async () => {
                   <td class="ui-td tnum whitespace-nowrap text-slate-600">{{ formatDate(String(pickFirst(template, ["updated_at", "created_at"]) || "")) }}</td>
                   <td class="ui-td text-right">
                     <div class="flex items-center justify-end gap-2">
-                      <button class="ui-btn ui-btn-secondary" type="button" @click="openTemplateDetail(template)">{{ copy.viewDetails }}</button>
-                      <button class="ui-btn ui-btn-ghost" type="button" @click="openTemplateEdit(template)">{{ copy.editTemplate }}</button>
+                      <button class="ui-btn ui-btn-secondary" type="button" @click.stop="openTemplateEdit(template)">{{ copy.editTemplate }}</button>
+                      <ChevronRight class="h-4 w-4 shrink-0 text-slate-300" aria-hidden="true" />
                     </div>
                   </td>
                 </tr>
@@ -1005,7 +1111,10 @@ onMounted(async () => {
               <div class="ui-modal-head">
                 <div class="min-w-0">
                   <h3 class="break-words text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h3>
-                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.mailIdPrefix }}{{ mailId(selectedMail) || "-" }}</p>
+                  <div class="mt-1 flex min-w-0 items-center gap-1.5">
+                    <span class="shrink-0 text-xs text-slate-400">{{ copy.mailIdPrefix }}</span>
+                    <UlidChip :value="mailId(selectedMail)" />
+                  </div>
                 </div>
                 <button
                   class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
@@ -1051,13 +1160,56 @@ onMounted(async () => {
                   class="ui-btn ui-btn-danger"
                   type="button"
                   :disabled="!selectedMail || canceling"
-                  @click="cancelMail"
+                  @click="requestCancelMail"
                 >
                   <Loader2 v-if="canceling" class="h-4 w-4 animate-spin" />
                   <XCircle v-else class="h-4 w-4" />
                   {{ copy.cancelMail }}
                 </button>
                 <button class="ui-btn ui-btn-secondary" type="button" @click="closeMailDetail">{{ copy.close }}</button>
+              </div>
+            </section>
+          </Transition>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- 取消邮件确认弹窗（危险操作先确认） -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="cancelConfirmOpen && selectedMail" class="ui-modal-mask" @click.self="cancelConfirmOpen = false">
+          <Transition name="pop" appear>
+            <section class="ui-modal-panel max-w-md" role="dialog" aria-modal="true" @keydown.esc="cancelConfirmOpen = false">
+              <div class="ui-modal-head">
+                <h3 class="text-[15px] font-semibold text-ink">{{ copy.cancelMail }}</h3>
+                <button
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  type="button"
+                  :aria-label="copy.close"
+                  @click="cancelConfirmOpen = false"
+                >
+                  <X class="h-4 w-4" />
+                </button>
+              </div>
+              <div class="ui-modal-body">
+                <div class="flex items-start gap-3">
+                  <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                    <XCircle class="h-5 w-5" />
+                  </div>
+                  <div class="min-w-0 text-sm text-slate-600">
+                    <p class="break-words font-medium text-ink">{{ pickFirst(selectedMail, ["subject", "template_path", "mail_id"]) || copy.defaults.mail }}</p>
+                    <div class="mt-1"><UlidChip :value="mailId(selectedMail)" /></div>
+                    <p class="mt-2 text-xs text-slate-500">{{ copy.toasts.cancelNotAllowed }}</p>
+                  </div>
+                </div>
+              </div>
+              <div class="ui-modal-foot">
+                <button class="ui-btn ui-btn-secondary" type="button" @click="cancelConfirmOpen = false">{{ copy.close }}</button>
+                <button class="ui-btn ui-btn-danger" type="button" :disabled="canceling" @click="cancelMail">
+                  <Loader2 v-if="canceling" class="h-4 w-4 animate-spin" />
+                  <XCircle v-else class="h-4 w-4" />
+                  {{ copy.cancelMail }}
+                </button>
               </div>
             </section>
           </Transition>

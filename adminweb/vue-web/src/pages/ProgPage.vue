@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { ArrowLeft, BookOpen, Eye, FileBadge, History, Inbox, Layers, Loader2, RefreshCw, RotateCcw, Search, ShieldX, StepForward, TriangleAlert, X } from "lucide-vue-next"
+import { ArrowLeft, ArrowUpRight, BookOpen, Check, ChevronRight, Eye, FileBadge, History, Inbox, Layers, Loader2, RefreshCw, RotateCcw, Search, ShieldX, StepForward, TriangleAlert, X } from "lucide-vue-next"
 import { computed, onMounted, ref, watch } from "vue"
+import { useRoute } from "vue-router"
 import { toast } from "vue-sonner"
+import CandidatePicker from "@/components/CandidatePicker.vue"
 import JsonPreview from "@/components/JsonPreview.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
@@ -29,8 +32,10 @@ type UnitListItem = {
 
 const pageSize = 20
 const logPageSize = 20
+const route = useRoute()
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.progAdmin)
+const common = computed(() => t.value.common)
 
 const pipelines = ref<JsonRecord[]>([])
 const pipelineNameByCc = ref<Record<string, string>>({})
@@ -90,6 +95,7 @@ const selectedCandidateUlid = computed(() => String(detailPipelineRecord.value.c
 const selectedPipelineCcUlid = computed(() => String(detailPipelineRecord.value.pipeline_cc_ulid || selectedSummary.value?.pipeline_cc_ulid || ""))
 const selectedCurrentStageUlid = computed(() => String(detailPipelineRecord.value.current_stage_ulid || selectedSummary.value?.current_stage_ulid || ""))
 const selectedStatus = computed(() => detailPipelineRecord.value.status ?? selectedSummary.value?.status)
+const selectedCandidateName = computed(() => String(detailPipelineRecord.value.candidate_name || selectedSummary.value?.candidate_name || ""))
 const stages = computed(() => asArray(detail.value?.stages))
 const units = computed<UnitListItem[]>(() => {
   const list: UnitListItem[] = []
@@ -121,6 +127,19 @@ const canTriggerNextStage = computed(() => {
   const currentStage = stages.value.find((stage) => stageUlid(stage) === currentStageUlid) || stages.value[0]
   return String(selectedStatus.value ?? "") === "1" && String(stageRecord(currentStage).status ?? "") === "3"
 })
+// 横向 Stepper 的当前节点（阶段进度，纯前端 computed）
+const currentStageIndex = computed(() => {
+  if (!stages.value.length) return 0
+  if (isCompletedPipelineStatus(selectedStatus.value)) return stages.value.length
+  const cur = selectedCurrentStageUlid.value
+  const byUlid = stages.value.findIndex((stage) => stageUlid(stage) === cur)
+  if (byUlid >= 0) return byUlid
+  const firstOpen = stages.value.findIndex((stage) => String(stageStatus(stage) ?? "") !== "3")
+  return firstOpen >= 0 ? firstOpen : stages.value.length
+})
+const completedStageCount = computed(() => stages.value.filter((stage) => String(stageStatus(stage) ?? "") === "3").length)
+const stageProgressPct = computed(() => (stages.value.length ? Math.round((completedStageCount.value / stages.value.length) * 100) : 0))
+const heroStageCurrent = computed(() => Math.min(currentStageIndex.value + 1, stages.value.length))
 const detailTabs = computed<DetailTabItem[]>(() => {
   const tabs: DetailTabItem[] = [
     { key: "overview", title: copy.value.tabs.overview.title, desc: copy.value.tabs.overview.desc, count: selectedSummary.value ? 1 : 0 },
@@ -143,6 +162,21 @@ const statusOptions = computed(() => [
   { value: "5", label: copy.value.status.pipeline.cancelled },
 ])
 
+// 总览瓦片：course_selection_json 改用 JsonPreview 折叠展示
+const overviewEntries = computed(() => detailEntries("overview", detailPipelineRecord.value).filter((entry) => entry.key !== "course_selection_json"))
+const courseSelectionText = computed(() => {
+  const raw = detailPipelineRecord.value.course_selection_json
+  if (raw === undefined || raw === null || raw === "") return ""
+  if (typeof raw === "string") {
+    try {
+      return JSON.stringify(JSON.parse(raw), null, 2)
+    } catch {
+      return raw
+    }
+  }
+  return JSON.stringify(raw, null, 2)
+})
+
 function pipelineUlid(pipeline: JsonRecord | null | undefined) {
   return String(pickFirst(pipeline || {}, ["pipeline_ulid", "pipeline_id"]) || "")
 }
@@ -158,6 +192,10 @@ function certificateTaskUlid(task: JsonRecord | null | undefined) {
 function pipelineDisplayName(pipeline: JsonRecord | null | undefined) {
   const cc = pipelineCcUlid(pipeline)
   return pipelineNameByCc.value[cc] || String(pickFirst(pipeline || {}, ["name", "pipeline_name"]) || pipelineUlid(pipeline) || "Pipeline")
+}
+
+function candidateRowName(pipeline: JsonRecord | null | undefined) {
+  return String(pipeline?.candidate_name || "") || "-"
 }
 
 function normalizedPipelineStatus(value: unknown) {
@@ -266,6 +304,22 @@ function isDateField(key: string) {
   return key.endsWith("_at") || key.endsWith("_time") || key === "created_at" || key === "updated_at"
 }
 
+// 定义列表瓦片里应渲染为 UlidChip 的字段
+function isChipKey(key: string) {
+  const normalized = key.toLowerCase()
+  return normalized.endsWith("_ulid") || normalized.endsWith("_id") || normalized === "msg_fp"
+}
+
+// 审计类长串（Object Key / 哈希）：UlidChip 不截断
+function isFullChipKey(key: string) {
+  const normalized = key.toLowerCase()
+  return normalized.endsWith("object_key") || normalized.endsWith("hash")
+}
+
+function chipValue(value: string) {
+  return value === "-" ? "" : value
+}
+
 function fieldLabel(group: "overview" | "stage" | "unit" | "log", key: string) {
   const labels: Record<string, string> = copy.value.fieldLabels
   const groupLabels = {
@@ -359,6 +413,10 @@ function courseUnitStatus(unit: JsonRecord | null | undefined) {
   return unit?.status
 }
 
+function unitTitle(item: UnitListItem) {
+  return String(item.unit.course_unit_cc_ulid || item.unit.course_unit_ulid || "")
+}
+
 function ensureSelections() {
   if (selectedStageIndex.value >= stages.value.length) selectedStageIndex.value = Math.max(0, stages.value.length - 1)
   if (!selectedUnitKey.value || !units.value.some((item) => item.key === selectedUnitKey.value)) selectedUnitKey.value = units.value[0]?.key || ""
@@ -403,7 +461,7 @@ async function loadPipelines() {
 
     }
 
-    
+
 
     if (cursor) params.set("cursor", cursor)
 
@@ -692,10 +750,26 @@ function searchPipelines() {
   void loadPipelines()
 }
 
-function clearCandidateFilter() {
-  const shouldSearch = Boolean(candidateFilter.value.trim() || appliedCandidateFilter.value)
-  candidateFilter.value = ""
-  if (shouldSearch) searchPipelines()
+function selectStatusChip(value: string) {
+  statusFilter.value = value
+}
+
+function selectStage(index: number) {
+  selectedStageIndex.value = index
+}
+
+function selectUnit(key: string) {
+  selectedUnitKey.value = key
+}
+
+function selectCertificateTask(task: JsonRecord) {
+  selectedCertificateTask.value = task
+  void loadCertificateTaskDetail(certificateTaskUlid(task))
+}
+
+function selectLog(log: JsonRecord) {
+  selectedLog.value = log
+  void loadLogDetail(String(log.transition_ulid || ""))
 }
 
 watch(statusFilter, () => searchPipelines())
@@ -710,6 +784,12 @@ watch(canShowCertificateTasks, (visible) => {
 })
 
 onMounted(async () => {
+  // deep-link 接收：/prog?candidate=<考生ULID> 预填已有筛选并走已有查询
+  const deepLinkCandidate = typeof route.query.candidate === "string" ? route.query.candidate.trim() : ""
+  if (deepLinkCandidate) {
+    candidateFilter.value = deepLinkCandidate
+    appliedCandidateFilter.value = deepLinkCandidate
+  }
   await Promise.all([loadPipelineCatalog(), loadPipelines()])
 })
 </script>
@@ -745,33 +825,36 @@ onMounted(async () => {
               <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
             </div>
           </div>
-          <div class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.5fr)_1fr_auto] md:items-end">
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.candidate }}</span>
-              <div class="relative">
-                <input v-model="candidateFilter" class="ui-input pr-9" :placeholder="copy.filters.candidatePlaceholder" />
-                <button
-                  v-if="candidateFilter"
-                  class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
-                  type="button"
-                  :aria-label="copy.filters.clearInput"
-                  :title="copy.filters.clearInput"
-                  @click="clearCandidateFilter"
-                >
-                  <X class="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </label>
-            <label class="grid gap-1.5">
-              <span class="ui-label">{{ copy.filters.status }}</span>
-              <select v-model="statusFilter" class="ui-input">
-                <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-              </select>
-            </label>
-            <button class="ui-btn ui-btn-primary" type="button" @click="searchPipelines">
-              <Search class="h-4 w-4" />
-              {{ copy.filters.search }}
-            </button>
+          <div class="mt-4 space-y-3">
+            <!-- 状态 chips（点击即查） -->
+            <div class="flex flex-wrap items-center gap-2" role="tablist" :aria-label="copy.filters.status">
+              <span class="ui-label w-full sm:w-auto sm:shrink-0">{{ copy.filters.status }}</span>
+              <button
+                v-for="chip in statusOptions"
+                :key="chip.value"
+                type="button"
+                role="tab"
+                :aria-selected="statusFilter === chip.value"
+                class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+                :class="statusFilter === chip.value
+                  ? 'bg-accent-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+                @click="selectStatusChip(chip.value)"
+              >
+                {{ chip.label }}
+              </button>
+            </div>
+            <!-- 考生选择器 + 查询 -->
+            <div class="grid gap-3 md:grid-cols-[minmax(0,420px)_auto] md:items-end">
+              <label class="grid gap-1.5">
+                <span class="ui-label">{{ copy.filters.candidate }}</span>
+                <CandidatePicker v-model="candidateFilter" @update:model-value="() => searchPipelines()" />
+              </label>
+              <button class="ui-btn ui-btn-primary md:self-end" type="button" @click="searchPipelines">
+                <Search class="h-4 w-4" />
+                {{ copy.filters.search }}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -788,35 +871,40 @@ onMounted(async () => {
         </div>
 
         <template v-else>
-          <!-- 移动端卡片列表 -->
+          <!-- 移动端卡片列表（整卡可点） -->
           <div class="md:hidden">
             <div class="divide-y divide-slate-100">
-              <button
+              <article
                 v-for="pipeline in pipelines"
                 :key="pipelineUlid(pipeline)"
-                class="w-full px-4 py-4 text-left transition-colors duration-150"
+                class="w-full cursor-pointer px-4 py-4 text-left transition-colors duration-150"
                 :class="pipelineUlid(pipeline) === selectedPipelineUlid ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
-                type="button"
+                role="button"
+                tabindex="0"
+                :aria-label="copy.viewDetails"
                 @click="openPipeline(pipeline)"
+                @keydown.enter.prevent="openPipeline(pipeline)"
+                @keydown.space.prevent="openPipeline(pipeline)"
               >
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
-                    <div class="break-words text-sm font-medium text-ink">{{ pipelineDisplayName(pipeline) }}</div>
-                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ pipelineUlid(pipeline) || "-" }}</div>
+                    <div class="break-words text-sm font-medium text-ink">{{ candidateRowName(pipeline) }}</div>
+                    <div class="mt-0.5 break-words text-xs text-slate-500">{{ pipelineDisplayName(pipeline) }}</div>
                   </div>
                   <span class="ui-badge shrink-0" :class="pipelineBadgeClass(pipeline.status)">{{ statusLabel(pipeline.status) }}</span>
                 </div>
                 <div class="mt-3 divide-y divide-slate-100 text-sm">
-                  <div class="flex items-start justify-between gap-3 py-2">
-                    <span class="ui-label shrink-0">{{ copy.summary.candidate }}</span>
-                    <span class="min-w-0 text-right">
-                      <span class="block break-words text-slate-700">{{ pipeline.candidate_name || "-" }}</span>
-                      <span class="tnum block break-all text-xs text-slate-400">{{ pipeline.candidate_ulid || pipeline.candidate_id || "-" }}</span>
-                    </span>
+                  <div class="flex items-center justify-between gap-3 py-2">
+                    <span class="ui-label shrink-0">{{ copy.columns.pipeline }}</span>
+                    <UlidChip :value="pipelineUlid(pipeline)" />
                   </div>
-                  <div class="flex items-start justify-between gap-3 py-2">
+                  <div class="flex items-center justify-between gap-3 py-2">
+                    <span class="ui-label shrink-0">{{ copy.summary.candidate }}</span>
+                    <UlidChip :value="String(pipeline.candidate_ulid || pipeline.candidate_id || '')" />
+                  </div>
+                  <div class="flex items-center justify-between gap-3 py-2">
                     <span class="ui-label shrink-0">{{ copy.summary.currentStage }}</span>
-                    <span class="tnum break-all text-right text-xs text-slate-500">{{ pipeline.current_stage_ulid || "-" }}</span>
+                    <UlidChip :value="String(pipeline.current_stage_ulid || '')" />
                   </div>
                   <div class="flex items-center justify-between gap-3 py-2">
                     <span class="ui-label shrink-0">{{ copy.columns.startedAt }}</span>
@@ -826,12 +914,13 @@ onMounted(async () => {
                 <div class="mt-2 flex items-center justify-end gap-1.5 text-sm font-medium text-accent-700">
                   <Eye class="h-4 w-4" />
                   {{ copy.viewDetails }}
+                  <ChevronRight class="h-4 w-4" />
                 </div>
-              </button>
+              </article>
             </div>
           </div>
 
-          <!-- 桌面端表格 -->
+          <!-- 桌面端表格（整行可点） -->
           <div class="hidden overflow-x-auto md:block">
             <table class="w-full min-w-[960px] text-left text-sm">
               <thead class="ui-table-head">
@@ -839,7 +928,7 @@ onMounted(async () => {
                   <th class="ui-th">{{ copy.columns.pipeline }}</th>
                   <th class="ui-th w-44 whitespace-nowrap">{{ copy.columns.status }}</th>
                   <th class="ui-th w-40 whitespace-nowrap">{{ copy.columns.startedAt }}</th>
-                  <th class="ui-th w-36 whitespace-nowrap text-right">{{ copy.columns.action }}</th>
+                  <th class="ui-th w-16 whitespace-nowrap text-right">{{ copy.columns.action }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -848,24 +937,37 @@ onMounted(async () => {
                   :key="pipelineUlid(pipeline)"
                   class="cursor-pointer transition-colors duration-150 hover:bg-slate-50"
                   :class="pipelineUlid(pipeline) === selectedPipelineUlid ? 'bg-accent-50/60' : ''"
+                  role="button"
+                  tabindex="0"
+                  :aria-label="copy.viewDetails"
                   @click="openPipeline(pipeline)"
+                  @keydown.enter.prevent="openPipeline(pipeline)"
+                  @keydown.space.prevent="openPipeline(pipeline)"
                 >
                   <td class="ui-td">
-                    <div class="font-medium text-ink">{{ pipelineDisplayName(pipeline) }}</div>
-                    <div class="mt-0.5 text-xs text-slate-600">{{ copy.candidatePrefix }}{{ pipeline.candidate_name || "-" }}</div>
-                    <div class="tnum break-all text-xs text-slate-400">{{ pipeline.candidate_ulid || pipeline.candidate_id || "-" }}</div>
-                    <div class="tnum mt-1 break-all text-xs text-slate-400">Pipeline: {{ pipelineUlid(pipeline) || "-" }}</div>
-                    <div class="tnum break-all text-xs text-slate-400">{{ copy.currentStagePrefix }}{{ pipeline.current_stage_ulid || "-" }}</div>
+                    <div class="font-medium text-ink">{{ candidateRowName(pipeline) }}</div>
+                    <div class="mt-0.5 text-xs text-slate-500">{{ pipelineDisplayName(pipeline) }}</div>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                        {{ copy.columns.pipeline }}
+                        <UlidChip :value="pipelineUlid(pipeline)" />
+                      </span>
+                      <span class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                        {{ copy.summary.candidate }}
+                        <UlidChip :value="String(pipeline.candidate_ulid || pipeline.candidate_id || '')" />
+                      </span>
+                      <span class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                        {{ copy.summary.currentStage }}
+                        <UlidChip :value="String(pipeline.current_stage_ulid || '')" />
+                      </span>
+                    </div>
                   </td>
                   <td class="ui-td w-44 whitespace-nowrap">
                     <span class="ui-badge" :class="pipelineBadgeClass(pipeline.status)">{{ statusLabel(pipeline.status) }}</span>
                   </td>
                   <td class="ui-td tnum w-40 whitespace-nowrap text-slate-600">{{ formatDate(String(pipeline.started_at || pipeline.created_at || "")) }}</td>
-                  <td class="ui-td w-36 whitespace-nowrap text-right">
-                    <button class="ui-btn ui-btn-ghost" type="button" @click.stop="openPipeline(pipeline)">
-                      <Eye class="h-4 w-4" />
-                      {{ copy.viewDetails }}
-                    </button>
+                  <td class="ui-td w-16 whitespace-nowrap text-right">
+                    <ChevronRight class="ml-auto h-4 w-4 text-slate-300" />
                   </td>
                 </tr>
               </tbody>
@@ -889,7 +991,7 @@ onMounted(async () => {
             <div class="ui-modal-head">
               <div class="min-w-0">
                 <h3 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h3>
-                <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ selectedPipelineUlid }}</p>
+                <div class="mt-0.5"><UlidChip :value="selectedPipelineUlid" /></div>
               </div>
               <button
                 class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
@@ -901,27 +1003,48 @@ onMounted(async () => {
               </button>
             </div>
             <div class="ui-modal-body space-y-5">
-              <!-- 概要 -->
+              <!-- 简化 hero：考生 + pipeline + 状态 + 实体链接 + 迷你进度 -->
               <section>
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div class="min-w-0">
-                    <h4 class="break-words text-[15px] font-semibold text-ink">{{ pipelineDisplayName(selectedSummary) }}</h4>
-                    <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ selectedPipelineUlid }}</p>
+                    <h4 class="break-words text-[15px] font-semibold text-ink">{{ selectedCandidateName || pipelineDisplayName(selectedSummary) }}</h4>
+                    <p v-if="selectedCandidateName" class="mt-0.5 break-words text-xs text-slate-500">{{ pipelineDisplayName(selectedSummary) }}</p>
                   </div>
-                  <span class="ui-badge shrink-0" :class="pipelineBadgeClass(selectedStatus)">{{ statusLabel(selectedStatus) }}</span>
+                  <div class="flex shrink-0 flex-wrap items-center gap-2">
+                    <span class="ui-badge" :class="pipelineBadgeClass(selectedStatus)">{{ statusLabel(selectedStatus) }}</span>
+                    <RouterLink
+                      v-if="selectedCandidateUlid"
+                      class="ui-btn ui-btn-secondary"
+                      :to="{ path: '/exams', query: { candidate: selectedCandidateUlid } }"
+                      :title="t.exams.title"
+                    >
+                      <ArrowUpRight class="h-4 w-4" />
+                      {{ common.openLink }}
+                    </RouterLink>
+                  </div>
+                </div>
+                <!-- 迷你进度：当前阶段序号 / 总数 -->
+                <div v-if="stages.length" class="mt-3">
+                  <div class="flex items-center justify-between gap-3">
+                    <span class="ui-label">{{ common.progress }}</span>
+                    <span class="tnum text-xs text-slate-500">{{ heroStageCurrent }}/{{ stages.length }}</span>
+                  </div>
+                  <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                    <div class="h-full rounded-full bg-accent-500 transition-all duration-300" :style="{ width: stageProgressPct + '%' }" />
+                  </div>
                 </div>
                 <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                     <div class="ui-label">{{ copy.summary.candidate }}</div>
-                    <div class="tnum mt-1 break-all text-sm text-slate-700">{{ selectedCandidateUlid || "-" }}</div>
+                    <div class="mt-1"><UlidChip :value="selectedCandidateUlid" /></div>
                   </div>
                   <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                     <div class="ui-label">{{ copy.summary.pipelineCc }}</div>
-                    <div class="tnum mt-1 break-all text-sm text-slate-700">{{ selectedPipelineCcUlid || "-" }}</div>
+                    <div class="mt-1"><UlidChip :value="selectedPipelineCcUlid" /></div>
                   </div>
                   <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                     <div class="ui-label">{{ copy.summary.currentStage }}</div>
-                    <div class="tnum mt-1 break-all text-sm text-slate-700">{{ selectedCurrentStageUlid || "-" }}</div>
+                    <div class="mt-1"><UlidChip :value="selectedCurrentStageUlid" /></div>
                   </div>
                   <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                     <div class="ui-label">{{ copy.summary.count }}</div>
@@ -930,7 +1053,7 @@ onMounted(async () => {
                 </div>
               </section>
 
-              <!-- 层级 Tabs 与手动操作 -->
+              <!-- 层级 Tabs -->
               <section>
                 <h4 class="text-[15px] font-semibold text-ink">{{ copy.levelTitle }}</h4>
                 <p class="mt-0.5 text-xs text-slate-400">{{ copy.levelDescription }}</p>
@@ -952,42 +1075,6 @@ onMounted(async () => {
                     </button>
                   </div>
                 </div>
-
-                <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
-                  <h5 class="text-sm font-semibold text-ink">{{ copy.manualActionsTitle }}</h5>
-                  <p class="mt-0.5 text-xs text-slate-400">{{ copy.manualActionsDescription }}</p>
-                  <div class="mt-3 flex flex-wrap gap-2">
-                    <button
-                      class="ui-btn ui-btn-primary w-full sm:w-auto"
-                      type="button"
-                      :disabled="!canTriggerNextStage"
-                      @click="openAction({ kind: 'trigger-next-stage', pipelineUlid: selectedPipelineUlid })"
-                    >
-                      <StepForward class="h-4 w-4" />
-                      {{ copy.actions["trigger-next-stage"] }}
-                    </button>
-                    <button
-                      class="ui-btn ui-btn-danger w-full sm:w-auto"
-                      type="button"
-                      :disabled="!canTerminatePipeline"
-                      @click="openAction({ kind: 'terminate-pipeline', pipelineUlid: selectedPipelineUlid })"
-                    >
-                      <ShieldX class="h-4 w-4" />
-                      {{ copy.actions["terminate-pipeline"] }}
-                    </button>
-                    <button
-                      v-if="canViewCertificate"
-                      class="ui-btn ui-btn-secondary w-full sm:w-auto"
-                      type="button"
-                      :disabled="certificateLoading"
-                      @click="viewCertificate"
-                    >
-                      <Loader2 v-if="certificateLoading" class="h-4 w-4 animate-spin" />
-                      <Eye v-else class="h-4 w-4" />
-                      {{ copy.viewCertificate }}
-                    </button>
-                  </div>
-                </div>
               </section>
 
               <!-- Tab 内容 -->
@@ -997,53 +1084,94 @@ onMounted(async () => {
                   {{ copy.loadingDetails }}
                 </div>
 
-                <!-- 总览 -->
-                <div v-else-if="activeTab === 'overview'" class="p-4 md:p-5">
+                <!-- 总览：定义列表瓦片 + JSON 折叠 -->
+                <div v-else-if="activeTab === 'overview'" class="space-y-4 p-4 md:p-5">
                   <div class="grid gap-3 md:grid-cols-2">
-                    <div v-for="entry in detailEntries('overview', detailPipelineRecord)" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                    <div v-for="entry in overviewEntries" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                       <div class="ui-label">{{ entry.label }}</div>
-                      <div class="tnum mt-1 whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                      <div class="mt-1">
+                        <UlidChip v-if="isChipKey(entry.key)" :value="chipValue(entry.value)" />
+                        <div v-else class="tnum whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                      </div>
                     </div>
                   </div>
+                  <JsonPreview
+                    v-if="courseSelectionText"
+                    :title="copy.fieldLabels.course_selection_json"
+                    :text="courseSelectionText"
+                    :copy-label="copy.copyJson"
+                    :copied-label="copy.copiedJson"
+                    :copied-message="copy.toasts.jsonCopied"
+                    :copy-error-message="copy.toasts.jsonCopyFailed"
+                    max-height="260px"
+                  />
                 </div>
 
-                <!-- 阶段 -->
-                <div v-else-if="activeTab === 'stages'" class="grid lg:grid-cols-[300px_minmax(0,1fr)]">
-                  <div class="min-w-0 border-b border-slate-100 lg:border-b-0 lg:border-r">
-                    <div class="border-b border-slate-100 px-4 py-3">
-                      <div class="text-sm font-semibold text-ink">{{ copy.stageListTitle }}</div>
-                      <div class="mt-0.5 text-xs text-slate-400">{{ copy.stageListDescription }}</div>
-                    </div>
-                    <button
-                      v-for="(stage, index) in stages"
-                      :key="stageUlid(stage) || index"
-                      class="w-full border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 last:border-b-0"
-                      :class="selectedStageIndex === index ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
-                      type="button"
-                      @click="selectedStageIndex = index"
-                    >
-                      <div class="text-sm font-medium text-ink">{{ stageName(stage) }}</div>
-                      <div class="mt-0.5 text-xs text-slate-500">{{ copy.courseUnitCount(courseUnits(stage).length) }}</div>
-                      <div class="tnum mt-1 break-all text-xs text-slate-400">ID: {{ stageUlid(stage) || "-" }}</div>
-                      <span class="ui-badge mt-2" :class="stageBadgeClass(stageStatus(stage))">{{ statusLabel(stageStatus(stage), "stage") }}</span>
-                    </button>
-                    <div v-if="!stages.length" class="ui-empty">
-                      <div class="ui-empty-icon"><Layers class="h-5 w-5" /></div>
-                      <p class="text-sm font-medium text-slate-600">{{ copy.noStages }}</p>
-                    </div>
+                <!-- 阶段：横向 Stepper + 选中阶段详情 -->
+                <div v-else-if="activeTab === 'stages'" class="p-4 md:p-5">
+                  <div v-if="!stages.length" class="ui-empty">
+                    <div class="ui-empty-icon"><Layers class="h-5 w-5" /></div>
+                    <p class="text-sm font-medium text-slate-600">{{ copy.noStages }}</p>
                   </div>
-                  <div class="min-w-0 p-4 md:p-5">
-                    <div v-if="selectedStage" class="grid gap-3 md:grid-cols-2">
-                      <div v-for="entry in detailEntries('stage', stageRecord(selectedStage))" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
-                        <div class="ui-label">{{ entry.label }}</div>
-                        <div class="tnum mt-1 whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                  <template v-else>
+                    <ol class="flex items-start overflow-x-auto pb-1">
+                      <li v-for="(stage, index) in stages" :key="stageUlid(stage) || index" class="min-w-24 flex-1">
+                        <button
+                          type="button"
+                          class="flex w-full flex-col items-center"
+                          :aria-current="index === currentStageIndex ? 'step' : undefined"
+                          :title="stageName(stage)"
+                          @click="selectStage(index)"
+                        >
+                          <span class="flex w-full items-center">
+                            <span class="h-0.5 flex-1 rounded-full" :class="index === 0 ? 'bg-transparent' : (index <= currentStageIndex ? 'bg-accent-500' : 'bg-slate-200')" />
+                            <span
+                              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-medium transition-colors duration-150"
+                              :class="index < currentStageIndex
+                                ? 'bg-accent-600 text-white'
+                                : index === currentStageIndex
+                                  ? 'bg-accent-50 text-accent-700 ring-2 ring-accent-500'
+                                  : 'bg-white text-slate-400 ring-1 ring-slate-200'"
+                            >
+                              <Check v-if="index < currentStageIndex" class="h-3.5 w-3.5" />
+                              <span v-else class="tnum">{{ index + 1 }}</span>
+                            </span>
+                            <span class="h-0.5 flex-1 rounded-full" :class="index === stages.length - 1 ? 'bg-transparent' : (index < currentStageIndex ? 'bg-accent-500' : 'bg-slate-200')" />
+                          </span>
+                          <span
+                            class="mt-1.5 block max-w-28 truncate px-1 text-center text-xs"
+                            :class="selectedStageIndex === index
+                              ? 'font-semibold text-ink'
+                              : index === currentStageIndex
+                                ? 'font-medium text-accent-700'
+                                : index < currentStageIndex ? 'text-slate-600' : 'text-slate-400'"
+                          >
+                            {{ stageName(stage) }}
+                          </span>
+                        </button>
+                      </li>
+                    </ol>
+                    <div v-if="selectedStage" class="mt-5">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h5 class="text-sm font-semibold text-ink">{{ stageName(selectedStage) }}</h5>
+                        <span class="ui-badge" :class="stageBadgeClass(stageStatus(selectedStage))">{{ statusLabel(stageStatus(selectedStage), "stage") }}</span>
+                        <span class="text-xs text-slate-400">{{ copy.courseUnitCount(courseUnits(selectedStage).length) }}</span>
+                      </div>
+                      <div class="mt-3 grid gap-3 md:grid-cols-2">
+                        <div v-for="entry in detailEntries('stage', stageRecord(selectedStage))" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
+                          <div class="ui-label">{{ entry.label }}</div>
+                          <div class="mt-1">
+                            <UlidChip v-if="isChipKey(entry.key)" :value="chipValue(entry.value)" />
+                            <div v-else class="tnum whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                          </div>
+                        </div>
                       </div>
                     </div>
                     <div v-else class="ui-empty">
                       <div class="ui-empty-icon"><Layers class="h-5 w-5" /></div>
                       <p class="text-sm font-medium text-slate-600">{{ copy.selectStage }}</p>
                     </div>
-                  </div>
+                  </template>
                 </div>
 
                 <!-- 课程单元 -->
@@ -1053,19 +1181,25 @@ onMounted(async () => {
                       <div class="text-sm font-semibold text-ink">{{ copy.unitListTitle }}</div>
                       <div class="mt-0.5 text-xs text-slate-400">{{ copy.unitListDescription }}</div>
                     </div>
-                    <button
+                    <div
                       v-for="item in units"
                       :key="item.key"
-                      class="w-full border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 last:border-b-0"
+                      class="w-full cursor-pointer border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 last:border-b-0"
                       :class="selectedUnitKey === item.key ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
-                      type="button"
-                      @click="selectedUnitKey = item.key"
+                      role="button"
+                      tabindex="0"
+                      @click="selectUnit(item.key)"
+                      @keydown.enter.prevent="selectUnit(item.key)"
+                      @keydown.space.prevent="selectUnit(item.key)"
                     >
-                      <div class="tnum break-all text-sm font-medium text-ink">{{ item.unit.course_unit_cc_ulid || item.unit.course_unit_ulid || copy.unitFallback(item.unitIndex + 1) }}</div>
+                      <div class="text-sm font-medium text-ink">
+                        <UlidChip v-if="unitTitle(item)" :value="unitTitle(item)" />
+                        <template v-else>{{ copy.unitFallback(item.unitIndex + 1) }}</template>
+                      </div>
                       <div class="mt-0.5 text-xs text-slate-500">{{ copy.parentStagePrefix }}{{ stageName(item.stage) }}</div>
-                      <div class="tnum mt-1 break-all text-xs text-slate-400">ID: {{ courseUnitUlid(item.unit) || "-" }}</div>
+                      <div class="mt-1"><UlidChip :value="courseUnitUlid(item.unit)" /></div>
                       <span class="ui-badge mt-2" :class="unitBadgeClass(courseUnitStatus(item.unit))">{{ statusLabel(courseUnitStatus(item.unit), "unit") }}</span>
-                    </button>
+                    </div>
                     <div v-if="!units.length" class="ui-empty">
                       <div class="ui-empty-icon"><BookOpen class="h-5 w-5" /></div>
                       <p class="text-sm font-medium text-slate-600">{{ copy.noUnits }}</p>
@@ -1075,12 +1209,18 @@ onMounted(async () => {
                     <template v-if="selectedUnit">
                       <div class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                         <div class="ui-label">{{ copy.parentStage }}</div>
-                        <div class="tnum mt-1 break-all text-sm text-slate-700">{{ stageName(selectedUnit.stage) }} · {{ stageUlid(selectedUnit.stage) || "-" }}</div>
+                        <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                          {{ stageName(selectedUnit.stage) }}
+                          <UlidChip :value="stageUlid(selectedUnit.stage)" />
+                        </div>
                       </div>
                       <div class="grid gap-3 md:grid-cols-2">
                         <div v-for="entry in detailEntries('unit', selectedUnit.unit)" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                           <div class="ui-label">{{ entry.label }}</div>
-                          <div class="tnum mt-1 whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                          <div class="mt-1">
+                            <UlidChip v-if="isChipKey(entry.key)" :value="chipValue(entry.value)" />
+                            <div v-else class="tnum whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                          </div>
                         </div>
                       </div>
                       <div class="flex flex-wrap gap-2">
@@ -1124,21 +1264,28 @@ onMounted(async () => {
                       {{ copy.loading }}
                     </div>
                     <template v-else>
-                      <button
+                      <div
                         v-for="task in certificateTasks"
                         :key="certificateTaskUlid(task)"
-                        class="w-full border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 last:border-b-0"
+                        class="w-full cursor-pointer border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 last:border-b-0"
                         :class="certificateTaskUlid(selectedCertificateTask) === certificateTaskUlid(task) ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
-                        type="button"
-                        @click="selectedCertificateTask = task; loadCertificateTaskDetail(certificateTaskUlid(task))"
+                        role="button"
+                        tabindex="0"
+                        @click="selectCertificateTask(task)"
+                        @keydown.enter.prevent="selectCertificateTask(task)"
+                        @keydown.space.prevent="selectCertificateTask(task)"
                       >
-                        <div class="tnum break-all text-sm font-medium text-ink">{{ task.degree_no || certificateTaskUlid(task) || copy.certificateTasks.taskFallback }}</div>
-                        <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ certificateTaskUlid(task) || "-" }}</div>
+                        <div class="text-sm font-medium text-ink">
+                          <span v-if="task.degree_no" class="tnum break-all">{{ task.degree_no }}</span>
+                          <UlidChip v-else-if="certificateTaskUlid(task)" :value="certificateTaskUlid(task)" />
+                          <template v-else>{{ copy.certificateTasks.taskFallback }}</template>
+                        </div>
+                        <div class="mt-0.5"><UlidChip :value="certificateTaskUlid(task)" /></div>
                         <div class="mt-2 flex flex-wrap items-center gap-2">
                           <span class="ui-badge" :class="badgeClass(task.status)">{{ certificateTaskStatusLabel(task.status) }}</span>
                           <span class="tnum text-xs text-slate-400">{{ formatDate(String(task.created_at || "")) }}</span>
                         </div>
-                      </button>
+                      </div>
                       <div v-if="!certificateTasks.length" class="ui-empty">
                         <div class="ui-empty-icon"><FileBadge class="h-5 w-5" /></div>
                         <p class="text-sm font-medium text-slate-600">{{ copy.certificateTasks.empty }}</p>
@@ -1149,7 +1296,7 @@ onMounted(async () => {
                     <div class="flex flex-wrap items-start justify-between gap-3">
                       <div class="min-w-0">
                         <h5 class="text-[15px] font-semibold text-ink">{{ copy.certificateTasks.detailTitle }}</h5>
-                        <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ certificateTaskUlid(selectedCertificateTask) || "-" }}</p>
+                        <div class="mt-0.5"><UlidChip :value="certificateTaskUlid(selectedCertificateTask)" /></div>
                       </div>
                       <button
                         class="ui-btn ui-btn-primary w-full sm:w-auto"
@@ -1170,7 +1317,11 @@ onMounted(async () => {
                       <div class="grid gap-3 md:grid-cols-2">
                         <div v-for="entry in certificateTaskEntries(asRecord((certificateTaskDetail || {}).summary || selectedCertificateTask))" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                           <div class="ui-label">{{ entry.label }}</div>
-                          <div class="tnum mt-1 whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                          <div class="mt-1">
+                            <UlidChip v-if="isFullChipKey(entry.key)" :value="chipValue(entry.value)" :truncate="false" />
+                            <UlidChip v-else-if="isChipKey(entry.key)" :value="chipValue(entry.value)" />
+                            <div v-else class="tnum whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                          </div>
                         </div>
                       </div>
                       <div v-if="certificateTaskDetail?.error_message" class="rounded-lg bg-red-50 p-4 ring-1 ring-red-200">
@@ -1198,7 +1349,7 @@ onMounted(async () => {
                   </div>
                 </div>
 
-                <!-- 状态日志 -->
+                <!-- 状态日志：竖向时间线 -->
                 <div v-else-if="activeTab === 'logs'" class="grid lg:grid-cols-[340px_minmax(0,1fr)]">
                   <div class="flex min-w-0 flex-col border-b border-slate-100 lg:border-b-0 lg:border-r">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
@@ -1213,19 +1364,39 @@ onMounted(async () => {
                       {{ copy.loading }}
                     </div>
                     <template v-else>
-                      <button
-                        v-for="log in logs"
-                        :key="String(log.transition_ulid)"
-                        class="w-full border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 last:border-b-0"
-                        :class="selectedLog === log ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
-                        type="button"
-                        @click="selectedLog = log; loadLogDetail(String(log.transition_ulid || ''))"
-                      >
-                        <div class="text-sm font-medium text-ink">{{ entityStatusLabel(log.entity_type, log.from_status) }} -> {{ entityStatusLabel(log.entity_type, log.to_status) }}</div>
-                        <div class="tnum mt-0.5 break-all text-xs text-slate-500">{{ entityTypeLabel(log.entity_type) }} · {{ log.entity_ulid || "-" }}</div>
-                        <div class="tnum mt-1 text-xs text-slate-400">{{ formatDate(String(log.created_at || "")) }}</div>
-                      </button>
-                      <div v-if="!logs.length" class="ui-empty">
+                      <div v-if="logs.length" class="px-4 py-4">
+                        <ol class="relative ml-1.5 border-l border-slate-200 pl-5">
+                          <li
+                            v-for="(log, index) in logs"
+                            :key="String(log.transition_ulid)"
+                            class="relative pb-4 last:pb-0"
+                          >
+                            <span
+                              class="absolute -left-[26px] top-2.5 h-3 w-3 rounded-full ring-4 ring-white"
+                              :class="index === 0 ? 'bg-accent-500 shadow-[0_0_0_3px_var(--color-accent-50)]' : 'bg-slate-300'"
+                            />
+                            <div
+                              class="-mx-2 cursor-pointer rounded-lg px-2 py-1.5 transition-colors duration-150"
+                              :class="selectedLog === log ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
+                              role="button"
+                              tabindex="0"
+                              @click="selectLog(log)"
+                              @keydown.enter.prevent="selectLog(log)"
+                              @keydown.space.prevent="selectLog(log)"
+                            >
+                              <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-medium" :class="index === 0 ? 'text-ink' : 'text-slate-600'">
+                                  {{ entityStatusLabel(log.entity_type, log.from_status) }} → {{ entityStatusLabel(log.entity_type, log.to_status) }}
+                                </span>
+                                <span class="ui-badge border-slate-200 bg-slate-50 text-slate-600">{{ entityTypeLabel(log.entity_type) }}</span>
+                              </div>
+                              <p class="tnum mt-0.5 text-xs text-slate-400">{{ formatDate(String(log.created_at || "")) }}</p>
+                              <div class="mt-1"><UlidChip :value="String(log.entity_ulid || '')" /></div>
+                            </div>
+                          </li>
+                        </ol>
+                      </div>
+                      <div v-else class="ui-empty">
                         <div class="ui-empty-icon"><History class="h-5 w-5" /></div>
                         <p class="text-sm font-medium text-slate-600">{{ copy.noLogs }}</p>
                       </div>
@@ -1240,17 +1411,75 @@ onMounted(async () => {
                   </div>
                   <div class="min-w-0 space-y-4 p-4 md:p-5">
                     <h5 class="text-[15px] font-semibold text-ink">{{ copy.logDetailTitle }}</h5>
-                    <div v-if="logDetailLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+                    <div v-if="logDetailLoading" class="flex items-center justify-center gap-2 py-12 text-sm text-slate-400">
                       <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
                       {{ copy.loadingDetails }}
                     </div>
                     <div v-else-if="selectedLog" class="grid gap-3 md:grid-cols-2">
                       <div v-for="entry in detailEntries('log', asRecord((logDetail || selectedLog).summary || selectedLog))" :key="entry.key" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                         <div class="ui-label">{{ entry.label }}</div>
-                        <div class="tnum mt-1 whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                        <div class="mt-1">
+                          <UlidChip v-if="isChipKey(entry.key)" :value="chipValue(entry.value)" />
+                          <div v-else class="tnum whitespace-pre-wrap break-all text-sm text-slate-700">{{ entry.value }}</div>
+                        </div>
                       </div>
                     </div>
                   </div>
+                </div>
+              </section>
+
+              <!-- 底部操作区：人工操作 -->
+              <section class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                <h5 class="text-sm font-semibold text-ink">{{ copy.manualActionsTitle }}</h5>
+                <p class="mt-0.5 text-xs text-slate-400">{{ copy.manualActionsDescription }}</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <span class="inline-flex w-full sm:w-auto" :title="!canTriggerNextStage ? common.reasonUnavailable : undefined">
+                    <button
+                      class="ui-btn ui-btn-primary w-full"
+                      type="button"
+                      :disabled="!canTriggerNextStage"
+                      @click="openAction({ kind: 'trigger-next-stage', pipelineUlid: selectedPipelineUlid })"
+                    >
+                      <StepForward class="h-4 w-4" />
+                      {{ copy.actions["trigger-next-stage"] }}
+                    </button>
+                  </span>
+                  <button
+                    v-if="canViewCertificate"
+                    class="ui-btn ui-btn-secondary w-full sm:w-auto"
+                    type="button"
+                    :disabled="certificateLoading"
+                    @click="viewCertificate"
+                  >
+                    <Loader2 v-if="certificateLoading" class="h-4 w-4 animate-spin" />
+                    <Eye v-else class="h-4 w-4" />
+                    {{ copy.viewCertificate }}
+                  </button>
+                </div>
+              </section>
+
+              <!-- 危险操作区：终止认证 -->
+              <section class="rounded-xl bg-white p-4 shadow-card ring-1 ring-red-200 md:p-5">
+                <h5 class="flex items-center gap-2 text-[15px] font-semibold text-red-700">
+                  <TriangleAlert class="h-4 w-4" />
+                  {{ common.dangerZone }}
+                </h5>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50/60 px-3.5 py-2.5">
+                  <div class="min-w-0">
+                    <p class="text-sm font-medium text-ink">{{ copy.actions["terminate-pipeline"] }}</p>
+                    <p class="mt-0.5 text-xs text-slate-500">{{ copy.manualActionsDescription }}</p>
+                  </div>
+                  <span class="inline-flex shrink-0" :title="!canTerminatePipeline ? common.reasonUnavailable : undefined">
+                    <button
+                      class="ui-btn ui-btn-danger"
+                      type="button"
+                      :disabled="!canTerminatePipeline"
+                      @click="openAction({ kind: 'terminate-pipeline', pipelineUlid: selectedPipelineUlid })"
+                    >
+                      <ShieldX class="h-4 w-4" />
+                      {{ copy.actions["terminate-pipeline"] }}
+                    </button>
+                  </span>
                 </div>
               </section>
             </div>

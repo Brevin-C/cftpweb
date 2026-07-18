@@ -3334,6 +3334,28 @@ export const zh = {
             importFailed: "导入失败",
         },
     },
+    common: {
+        moreActions: "更多操作",
+        historyVersions: "历史版本",
+        dangerZone: "危险操作",
+        searchCandidate: "搜索考生姓名或邮箱",
+        selectedCount: "已选择",
+        clearSelection: "清空",
+        expand: "展开",
+        collapse: "收起",
+        copied: "已复制",
+        noResults: "暂无匹配结果",
+        selectTypeFirst: "请先选择类型",
+        viewFiles: "查看文件",
+        deprecatedMuted: "已不再使用",
+        todayTodos: "今日待办",
+        progress: "进度",
+        openLink: "跳转查看",
+        reasonUnavailable: "当前状态不可执行",
+        unsaved: "有未保存修改",
+        backToList: "返回列表",
+        advancedFilters: "更多筛选",
+    },
 }
 
 export type AdminTranslations = typeof zh

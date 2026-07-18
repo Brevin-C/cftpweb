@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { Inbox, Loader2, Plus, RefreshCw, Save, Trash2, X, UploadCloud } from "lucide-vue-next"
-import { computed, onMounted, ref } from "vue"
+import { ChevronRight, Eye, Inbox, Loader2, Plus, RefreshCw, Save, Trash2, X, UploadCloud } from "lucide-vue-next"
+import { computed, onMounted, ref, type Component } from "vue"
+import { useRoute } from "vue-router"
 import { toast } from "vue-sonner"
+import RowMenu from "@/components/RowMenu.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
@@ -25,6 +28,7 @@ const previousTokens = ref<string[]>([])
 const currentPage = ref(1)
 const packFilter = ref("")
 let detailRequestId = 0
+const route = useRoute()
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.resourcePackFilesAdmin)
 
@@ -67,13 +71,6 @@ function displayValue(value: unknown) {
   return text || "-"
 }
 
-function packFieldText(id: unknown) {
-  const value = String(id || "")
-  if (!value) return copy.value.selectPack
-  const pack = packById(value)
-  return copy.value.ownerText(pack ? packTitle(pack) : copy.value.unknownPack, value)
-}
-
 function asRecordList(value: unknown) {
   return Array.isArray(value) ? value.filter((item): item is JsonRecord => !!item && typeof item === "object" && !Array.isArray(item)) : []
 }
@@ -103,15 +100,29 @@ function packById(id: unknown) {
   return packs.value.find((pack) => packId(pack) === value) || null
 }
 
-function ownerText(file: JsonRecord | null) {
-  const pack = packById(file?.pack_id)
-  const id = String(file?.pack_id || "-")
-  return copy.value.ownerText(packTitle(pack), id)
-}
-
 function fileTypeLabel(value: unknown) {
   const numeric = Number(value || 0)
   return fileTypeOptions.value.find((option) => option.value === numeric)?.label || String(value || "-")
+}
+
+type FileRowMenuItem = { key: string; label: string; icon?: Component; danger?: boolean; disabled?: boolean }
+
+function fileRowMenuItems(): FileRowMenuItem[] {
+  return [
+    { key: "detail", label: copy.value.viewDetails, icon: Eye },
+    { key: "delete", label: copy.value.deleteFile, icon: Trash2, danger: true, disabled: saving.value },
+  ]
+}
+
+function onFileMenuSelect(file: JsonRecord, key: string) {
+  if (key === "detail") openFileDetail(file)
+  else if (key === "delete") requestDeleteFile(file)
+}
+
+function onFileRowKeydown(event: KeyboardEvent, file: JsonRecord) {
+  if (event.target !== event.currentTarget) return
+  event.preventDefault()
+  openFileDetail(file)
 }
 
 function fillForm(file: JsonRecord | null) {
@@ -175,7 +186,7 @@ async function loadFileDetail(file: JsonRecord | null) {
 
 async function loadPacks() {
   const data = await apiClient<JsonRecord>("/api/lms/resource-packs?page_size=100")
-    total.value = Number(data.total) || 0
+  total.value = Number(data.total) || 0
   packs.value = asRecordList(data.packs || data.items)
 }
 
@@ -467,7 +478,11 @@ function nextPage() {
   void loadFiles()
 }
 
-onMounted(load)
+onMounted(() => {
+  const pack = typeof route.query.pack === "string" ? route.query.pack.trim() : ""
+  if (pack) packFilter.value = pack
+  void load()
+})
 </script>
 
 <template>
@@ -524,7 +539,7 @@ onMounted(load)
           <p class="text-xs text-slate-400">{{ copy.filterDescription }}</p>
         </div>
         <div v-else>
-          <div class="hidden grid-cols-[minmax(0,1fr)_72px_130px_280px] gap-4 border-b border-slate-200/70 bg-slate-50 px-5 py-3 text-xs font-medium text-slate-500 md:grid">
+          <div class="hidden grid-cols-[minmax(0,1fr)_72px_130px_170px] gap-4 border-b border-slate-200/70 bg-slate-50 px-5 py-3 text-xs font-medium text-slate-500 md:grid">
             <span>{{ copy.columns.file }}</span>
             <span class="text-center">{{ copy.columns.sort }}</span>
             <span class="text-center">{{ copy.columns.type }}</span>
@@ -534,17 +549,23 @@ onMounted(load)
             <div
               v-for="file in files"
               :key="fileId(file)"
-              class="w-full px-4 py-4 text-left transition-colors duration-150 hover:bg-slate-50 md:grid md:grid-cols-[minmax(0,1fr)_72px_130px_280px] md:items-center md:gap-4 md:px-5"
+              role="button"
+              tabindex="0"
+              class="w-full cursor-pointer px-4 py-4 text-left outline-none transition-colors duration-150 hover:bg-slate-50 focus-visible:bg-slate-50 md:grid md:grid-cols-[minmax(0,1fr)_72px_130px_170px] md:items-center md:gap-4 md:px-5"
               :class="fileId(selected) === fileId(file) ? 'bg-accent-50/60' : ''"
+              @click="openFileDetail(file)"
+              @keydown.enter="onFileRowKeydown($event, file)"
+              @keydown.space="onFileRowKeydown($event, file)"
             >
-              <button class="min-w-0 text-left" type="button" @click="openFileDetail(file)">
+              <div class="min-w-0">
                 <div class="break-words text-sm font-medium text-ink md:truncate">{{ fileTitle(file) }}</div>
                 <div class="mt-0.5 line-clamp-2 text-xs text-slate-400">{{ file.description || "-" }}</div>
-                <div class="mt-2 flex flex-wrap gap-1.5">
-                  <span class="tnum max-w-full break-all rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{{ copy.ownerPrefix }}{{ ownerText(file) }}</span>
+                <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span class="max-w-full break-words rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{{ copy.ownerPrefix }}{{ packTitle(packById(file.pack_id)) }}</span>
+                  <UlidChip :value="String(file.pack_id || '')" />
                   <span class="tnum rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{{ copy.fields.version }} {{ file.version || 0 }}</span>
                 </div>
-              </button>
+              </div>
               <div class="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 py-2 md:mt-0 md:block md:border-t-0 md:py-0 md:text-center">
                 <span class="ui-label md:hidden">{{ copy.columns.sort }}</span>
                 <span class="tnum text-sm text-slate-600">{{ file.sort_order || 0 }}</span>
@@ -553,16 +574,12 @@ onMounted(load)
                 <span class="ui-label md:hidden">{{ copy.columns.type }}</span>
                 <span class="ui-badge border-slate-200 bg-slate-50 text-slate-600">{{ fileTypeLabel(file.file_type) }}</span>
               </div>
-              <div class="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:flex sm:flex-wrap sm:items-center md:justify-end md:gap-1 md:border-t-0 md:pt-0">
-                <button class="ui-btn ui-btn-ghost px-2.5" type="button" @click="openFileDetail(file)">
-                  {{ copy.viewDetails }}
-                </button>
-                <button class="ui-btn ui-btn-ghost px-2.5" type="button" @click="openFileEditor(file)">
+              <div class="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 md:mt-0 md:justify-end md:border-t-0 md:pt-0">
+                <button class="ui-btn ui-btn-secondary px-2.5" type="button" @click.stop="openFileEditor(file)">
                   {{ copy.editFile }}
                 </button>
-                <button class="ui-btn ui-btn-ghost px-2.5 text-red-600 hover:bg-red-50 hover:text-red-700" type="button" @click="requestDeleteFile(file)">
-                  {{ copy.deleteFile }}
-                </button>
+                <RowMenu :items="fileRowMenuItems()" @select="(key) => onFileMenuSelect(file, key)" />
+                <ChevronRight class="ml-auto h-4 w-4 shrink-0 text-slate-300 md:ml-0" aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -602,125 +619,196 @@ onMounted(load)
               <!-- 所属资源包 -->
               <div class="rounded-lg bg-accent-50 p-4">
                 <div class="ui-label">{{ copy.ownerCardTitle }}</div>
-                <div class="mt-1.5 break-words text-sm font-medium text-ink">{{ selectedPack ? packTitle(selectedPack) : copy.selectPack }}</div>
-                <div class="tnum mt-0.5 break-all text-xs text-slate-500">{{ form.pack_id || "-" }}</div>
+                <div class="mt-1.5 break-words text-sm font-medium text-ink">{{ selectedPack ? packTitle(selectedPack) : form.pack_id ? copy.unknownPack : copy.selectPack }}</div>
+                <div class="mt-1"><UlidChip :value="form.pack_id" /></div>
               </div>
 
-              <section>
-                <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.basic }}</h4>
-                <div class="grid gap-4 md:grid-cols-2">
-                  <div v-if="mode !== 'create'" class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.fileId }}</span>
-                    <div class="tnum flex min-h-9 items-center break-all rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ displayValue(form.file_id) }}</div>
-                  </div>
-                  <label class="grid gap-1.5">
-                    <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.pack }}</span>
-                    <div v-if="mode === 'detail'" class="min-h-9 break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ packFieldText(form.pack_id) }}</div>
-                    <select v-else v-model="form.pack_id" class="ui-input" :disabled="mode === 'edit'">
-                      <option value="">{{ copy.selectPack }}</option>
-                      <option v-for="pack in packs" :key="packId(pack)" :value="packId(pack)">{{ copy.ownerText(packTitle(pack), packId(pack)) }}</option>
-                    </select>
-                  </label>
-                  <label class="grid gap-1.5">
-                    <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.title }}</span>
-                    <div v-if="mode === 'detail'" class="min-h-9 break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ displayValue(form.title) }}</div>
-                    <input v-else v-model="form.title" class="ui-input" :placeholder="copy.placeholders.title" />
-                  </label>
-                  <label class="grid gap-1.5">
-                    <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.fileType }}</span>
-                    <div v-if="mode === 'detail'" class="flex min-h-9 items-center rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ fileTypeLabel(form.file_type) }}</div>
-                    <select v-else v-model.number="form.file_type" class="ui-input">
-                      <option v-for="option in fileTypeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-                    </select>
-                  </label>
-                  <label class="grid gap-1.5 md:col-span-2">
-                    <span class="ui-label">{{ copy.fields.description }}</span>
-                    <div v-if="mode === 'detail'" class="min-h-20 whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3 py-2 text-sm leading-6 text-slate-700 ring-1 ring-slate-900/5">{{ displayValue(form.description) }}</div>
-                    <textarea v-else v-model="form.description" class="ui-textarea min-h-20" :placeholder="copy.placeholders.description" />
-                  </label>
-                </div>
-              </section>
-
-              <section class="border-t border-slate-100 pt-5">
-                <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.fileThumbnail }}</h4>
-                <div class="grid gap-4 md:grid-cols-2">
-                  <label class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.fileName }}</span>
-                    <div v-if="mode === 'detail'" class="min-h-9 break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ displayValue(form.file_name) }}</div>
-                    <input v-else v-model="form.file_name" class="ui-input" :placeholder="copy.placeholders.fileName" />
-                  </label>
-                  <label v-if="form.file_type !== 1" class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.fileSize }}</span>
-                    <div v-if="mode === 'detail'" class="tnum flex min-h-9 items-center rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ displayValue(form.file_size) }}</div>
-                    <input v-else v-model.number="form.file_size" class="ui-input tnum" type="number" min="0" />
-                  </label>
-                  <label v-if="form.file_type !== 1" class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.fileObjectKey }}</span>
-                    <div v-if="mode === 'detail'" class="tnum min-h-20 whitespace-pre-wrap break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs leading-5 text-slate-600 ring-1 ring-slate-900/5">{{ displayValue(form.file_object_key) }}</div>
-                    <div v-else class="flex flex-col gap-2 sm:flex-row">
-                      <input type="file" ref="fileInput" class="hidden" @change="handleFileUpload" />
-                      <input v-model="form.file_object_key" class="ui-input" :placeholder="copy.placeholders.fileObjectKey" />
-                      <button type="button" class="ui-btn ui-btn-secondary sm:shrink-0" :disabled="uploadingFile || !form.file_id" :title="!form.file_id ? copy.toasts.fileSaveFirst : ''" @click="fileInput?.click()">
-                        <Loader2 v-if="uploadingFile" class="h-4 w-4 animate-spin" />
-                        <UploadCloud v-else class="h-4 w-4" />
-                        {{ uploadingFile ? (copy as any).uploading : (copy as any).uploadFile }}
-                      </button>
+              <!-- 只读详情：定义列表 -->
+              <template v-if="mode === 'detail'">
+                <section>
+                  <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.basic }}</h4>
+                  <dl class="grid gap-x-6 gap-y-4 md:grid-cols-2">
+                    <div class="min-w-0">
+                      <dt class="ui-label">{{ copy.fields.fileId }}</dt>
+                      <dd class="mt-1"><UlidChip :value="form.file_id" /></dd>
                     </div>
-                  </label>
-                  <label v-if="form.file_type !== 1" class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.fileHash }}</span>
-                    <div v-if="mode === 'detail'" class="tnum min-h-20 whitespace-pre-wrap break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs leading-5 text-slate-600 ring-1 ring-slate-900/5">{{ displayValue(form.file_hash) }}</div>
-                    <input v-else v-model="form.file_hash" class="ui-input tnum" :placeholder="copy.placeholders.fileHash" />
-                  </label>
-                  <label class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.thumbnailObjectKey }}</span>
-                    <div v-if="mode === 'detail'" class="tnum min-h-20 whitespace-pre-wrap break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs leading-5 text-slate-600 ring-1 ring-slate-900/5">{{ displayValue(form.thumbnail_object_key) }}</div>
-                    <div v-else class="flex flex-col gap-2 sm:flex-row">
-                      <input type="file" ref="thumbnailFileInput" class="hidden" accept="image/*" @change="handleThumbnailFileUpload" />
-                      <input v-model="form.thumbnail_object_key" class="ui-input" :placeholder="copy.placeholders.thumbnailObjectKey" />
-                      <button type="button" class="ui-btn ui-btn-secondary sm:shrink-0" :disabled="uploadingThumbnail || !form.file_id" :title="!form.file_id ? copy.toasts.fileSaveFirst : ''" @click="thumbnailFileInput?.click()">
-                        <Loader2 v-if="uploadingThumbnail" class="h-4 w-4 animate-spin" />
-                        <UploadCloud v-else class="h-4 w-4" />
-                        {{ uploadingThumbnail ? (copy as any).uploading : (copy as any).uploadThumbnail }}
-                      </button>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.fileType }}</dt>
+                      <dd class="mt-1"><span class="ui-badge border-slate-200 bg-slate-50 text-slate-600">{{ fileTypeLabel(form.file_type) }}</span></dd>
                     </div>
-                  </label>
-                  <label class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.thumbnailHash }}</span>
-                    <div v-if="mode === 'detail'" class="tnum min-h-20 whitespace-pre-wrap break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs leading-5 text-slate-600 ring-1 ring-slate-900/5">{{ displayValue(form.thumbnail_file_hash) }}</div>
-                    <input v-else v-model="form.thumbnail_file_hash" class="ui-input tnum" :placeholder="copy.placeholders.thumbnailHash" />
-                  </label>
-                </div>
-              </section>
+                    <div class="md:col-span-2">
+                      <dt class="ui-label">{{ copy.fields.title }}</dt>
+                      <dd class="mt-1 break-words text-sm text-slate-700">{{ displayValue(form.title) }}</dd>
+                    </div>
+                    <div class="md:col-span-2">
+                      <dt class="ui-label">{{ copy.fields.description }}</dt>
+                      <dd class="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{{ displayValue(form.description) }}</dd>
+                    </div>
+                  </dl>
+                </section>
 
-              <section class="border-t border-slate-100 pt-5">
-                <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.orderVersion }}</h4>
-                <div class="grid gap-4 md:grid-cols-3">
-                  <label v-if="form.file_type === 1" class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.videoStreamUid }}</span>
-                    <div v-if="mode === 'detail'" class="tnum flex min-h-9 items-center break-all rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ displayValue(form.video_stream_uid) }}</div>
-                    <input v-else v-model="form.video_stream_uid" class="ui-input" :placeholder="copy.placeholders.videoStreamUid" />
-                  </label>
-                  <label class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.sort }}</span>
-                    <div v-if="mode === 'detail'" class="tnum flex min-h-9 items-center rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ displayValue(form.sort_order) }}</div>
-                    <input v-else v-model.number="form.sort_order" class="ui-input tnum" type="number" min="0" />
-                  </label>
-                  <label class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.version }}</span>
-                    <div v-if="mode === 'detail'" class="tnum flex min-h-9 items-center rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ displayValue(form.version) }}</div>
-                    <input v-else v-model.number="form.version" class="ui-input tnum" type="number" min="0" :disabled="mode === 'create'" />
-                  </label>
-                  <div v-if="mode !== 'create'" class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.createdAt }}</span>
-                    <div class="tnum flex min-h-9 items-center rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ formatDate(form.created_at) || "-" }}</div>
+                <section class="border-t border-slate-100 pt-5">
+                  <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.fileThumbnail }}</h4>
+                  <dl class="grid gap-x-6 gap-y-4 md:grid-cols-2">
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.fileName }}</dt>
+                      <dd class="mt-1 break-words text-sm text-slate-700">{{ displayValue(form.file_name) }}</dd>
+                    </div>
+                    <div v-if="form.file_type !== 1">
+                      <dt class="ui-label">{{ copy.fields.fileSize }}</dt>
+                      <dd class="tnum mt-1 text-sm text-slate-700">{{ displayValue(form.file_size) }}</dd>
+                    </div>
+                    <div v-if="form.file_type !== 1" class="min-w-0">
+                      <dt class="ui-label">{{ copy.fields.fileObjectKey }}</dt>
+                      <dd class="mt-1"><UlidChip :value="form.file_object_key" :truncate="false" /></dd>
+                    </div>
+                    <div v-if="form.file_type !== 1" class="min-w-0">
+                      <dt class="ui-label">{{ copy.fields.fileHash }}</dt>
+                      <dd class="mt-1"><UlidChip :value="form.file_hash" :truncate="false" /></dd>
+                    </div>
+                    <div class="min-w-0">
+                      <dt class="ui-label">{{ copy.fields.thumbnailObjectKey }}</dt>
+                      <dd class="mt-1"><UlidChip :value="form.thumbnail_object_key" :truncate="false" /></dd>
+                    </div>
+                    <div class="min-w-0">
+                      <dt class="ui-label">{{ copy.fields.thumbnailHash }}</dt>
+                      <dd class="mt-1"><UlidChip :value="form.thumbnail_file_hash" :truncate="false" /></dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section class="border-t border-slate-100 pt-5">
+                  <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.orderVersion }}</h4>
+                  <dl class="grid gap-x-6 gap-y-4 md:grid-cols-3">
+                    <div v-if="form.file_type === 1" class="min-w-0 md:col-span-3">
+                      <dt class="ui-label">{{ copy.fields.videoStreamUid }}</dt>
+                      <dd class="mt-1"><UlidChip :value="form.video_stream_uid" :truncate="false" /></dd>
+                    </div>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.sort }}</dt>
+                      <dd class="tnum mt-1 text-sm text-slate-700">{{ displayValue(form.sort_order) }}</dd>
+                    </div>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.version }}</dt>
+                      <dd class="tnum mt-1 text-sm text-slate-700">{{ displayValue(form.version) }}</dd>
+                    </div>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.createdAt }}</dt>
+                      <dd class="tnum mt-1 text-sm text-slate-700">{{ formatDate(form.created_at) || "-" }}</dd>
+                    </div>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.updatedAt }}</dt>
+                      <dd class="tnum mt-1 text-sm text-slate-700">{{ formatDate(form.updated_at) || "-" }}</dd>
+                    </div>
+                  </dl>
+                </section>
+              </template>
+
+              <!-- 新建 / 编辑表单 -->
+              <template v-else>
+                <section>
+                  <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.basic }}</h4>
+                  <div class="grid gap-4 md:grid-cols-2">
+                    <div v-if="mode !== 'create'" class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.fileId }}</span>
+                      <div class="flex min-h-9 items-center"><UlidChip :value="form.file_id" /></div>
+                    </div>
+                    <label class="grid gap-1.5">
+                      <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.pack }}</span>
+                      <select v-model="form.pack_id" class="ui-input" :disabled="mode === 'edit'">
+                        <option value="">{{ copy.selectPack }}</option>
+                        <option v-for="pack in packs" :key="packId(pack)" :value="packId(pack)">{{ copy.ownerText(packTitle(pack), packId(pack)) }}</option>
+                      </select>
+                    </label>
+                    <label class="grid gap-1.5">
+                      <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.title }}</span>
+                      <input v-model="form.title" class="ui-input" :placeholder="copy.placeholders.title" />
+                    </label>
+                    <label class="grid gap-1.5">
+                      <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.fileType }}</span>
+                      <select v-model.number="form.file_type" class="ui-input">
+                        <option v-for="option in fileTypeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                      </select>
+                    </label>
+                    <label class="grid gap-1.5 md:col-span-2">
+                      <span class="ui-label">{{ copy.fields.description }}</span>
+                      <textarea v-model="form.description" class="ui-textarea min-h-20" :placeholder="copy.placeholders.description" />
+                    </label>
                   </div>
-                  <div v-if="mode !== 'create'" class="grid gap-1.5">
-                    <span class="ui-label">{{ copy.fields.updatedAt }}</span>
-                    <div class="tnum flex min-h-9 items-center rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ formatDate(form.updated_at) || "-" }}</div>
+                </section>
+
+                <section class="border-t border-slate-100 pt-5">
+                  <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.fileThumbnail }}</h4>
+                  <div class="grid gap-4 md:grid-cols-2">
+                    <label class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.fileName }}</span>
+                      <input v-model="form.file_name" class="ui-input" :placeholder="copy.placeholders.fileName" />
+                    </label>
+                    <label v-if="form.file_type !== 1" class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.fileSize }}</span>
+                      <input v-model.number="form.file_size" class="ui-input tnum" type="number" min="0" />
+                    </label>
+                    <label v-if="form.file_type !== 1" class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.fileObjectKey }}</span>
+                      <div class="flex flex-col gap-2 sm:flex-row">
+                        <input type="file" ref="fileInput" class="hidden" @change="handleFileUpload" />
+                        <input v-model="form.file_object_key" class="ui-input" :placeholder="copy.placeholders.fileObjectKey" />
+                        <button type="button" class="ui-btn ui-btn-secondary sm:shrink-0" :disabled="uploadingFile || !form.file_id" :title="!form.file_id ? copy.toasts.fileSaveFirst : ''" @click="fileInput?.click()">
+                          <Loader2 v-if="uploadingFile" class="h-4 w-4 animate-spin" />
+                          <UploadCloud v-else class="h-4 w-4" />
+                          {{ uploadingFile ? copy.uploading : copy.uploadFile }}
+                        </button>
+                      </div>
+                    </label>
+                    <label v-if="form.file_type !== 1" class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.fileHash }}</span>
+                      <input v-model="form.file_hash" class="ui-input tnum" :placeholder="copy.placeholders.fileHash" />
+                    </label>
+                    <label class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.thumbnailObjectKey }}</span>
+                      <div class="flex flex-col gap-2 sm:flex-row">
+                        <input type="file" ref="thumbnailFileInput" class="hidden" accept="image/*" @change="handleThumbnailFileUpload" />
+                        <input v-model="form.thumbnail_object_key" class="ui-input" :placeholder="copy.placeholders.thumbnailObjectKey" />
+                        <button type="button" class="ui-btn ui-btn-secondary sm:shrink-0" :disabled="uploadingThumbnail || !form.file_id" :title="!form.file_id ? copy.toasts.fileSaveFirst : ''" @click="thumbnailFileInput?.click()">
+                          <Loader2 v-if="uploadingThumbnail" class="h-4 w-4 animate-spin" />
+                          <UploadCloud v-else class="h-4 w-4" />
+                          {{ uploadingThumbnail ? copy.uploading : copy.uploadThumbnail }}
+                        </button>
+                      </div>
+                    </label>
+                    <label class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.thumbnailHash }}</span>
+                      <input v-model="form.thumbnail_file_hash" class="ui-input tnum" :placeholder="copy.placeholders.thumbnailHash" />
+                    </label>
                   </div>
-                </div>
-              </section>
+                </section>
+
+                <section class="border-t border-slate-100 pt-5">
+                  <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.orderVersion }}</h4>
+                  <div class="grid gap-4 md:grid-cols-3">
+                    <label v-if="form.file_type === 1" class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.videoStreamUid }}</span>
+                      <input v-model="form.video_stream_uid" class="ui-input" :placeholder="copy.placeholders.videoStreamUid" />
+                    </label>
+                    <label class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.sort }}</span>
+                      <input v-model.number="form.sort_order" class="ui-input tnum" type="number" min="0" />
+                    </label>
+                    <label class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.version }}</span>
+                      <input v-model.number="form.version" class="ui-input tnum" type="number" min="0" :disabled="mode === 'create'" />
+                    </label>
+                    <div v-if="mode !== 'create'" class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.createdAt }}</span>
+                      <div class="tnum flex min-h-9 items-center text-sm text-slate-700">{{ formatDate(form.created_at) || "-" }}</div>
+                    </div>
+                    <div v-if="mode !== 'create'" class="grid gap-1.5">
+                      <span class="ui-label">{{ copy.fields.updatedAt }}</span>
+                      <div class="tnum flex min-h-9 items-center text-sm text-slate-700">{{ formatDate(form.updated_at) || "-" }}</div>
+                    </div>
+                  </div>
+                </section>
+              </template>
             </div>
 
             <div v-if="mode !== 'detail'" class="ui-modal-foot">
@@ -756,7 +844,7 @@ onMounted(load)
                 </div>
                 <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                   <div class="break-words text-sm font-medium text-ink">{{ fileTitle(selected) }}</div>
-                  <div class="tnum mt-1 break-all text-xs text-slate-400">{{ fileId(selected) }}</div>
+                  <div class="mt-1"><UlidChip :value="fileId(selected)" /></div>
                 </div>
               </div>
               <div class="ui-modal-foot">

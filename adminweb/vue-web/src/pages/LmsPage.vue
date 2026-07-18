@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { AlertTriangle, BookOpen, ChevronDown, FileJson, FileText, HelpCircle, Info, Inbox, ListChecks, Loader2, Plus, RefreshCw, Save, Trash2, UploadCloud, X } from "lucide-vue-next"
+import { AlertTriangle, ArrowLeft, BookOpen, ChevronDown, ChevronRight, CopyPlus, CornerDownRight, ExternalLink, Eye, FileJson, FileText, HelpCircle, Info, Inbox, ListChecks, Loader2, Plus, RefreshCw, Save, Trash2, UploadCloud, X } from "lucide-vue-next"
 import { computed, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
 import ReadonlyField from "@/components/ReadonlyField.vue"
 import LmsPrerequisitesTab from "@/components/LmsPrerequisitesTab.vue"
+import RowMenu from "@/components/RowMenu.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
@@ -221,6 +223,9 @@ const questionDialogMode = ref<"detail" | "edit" | "create">("detail")
 const categoryFilter = ref("")
 const publishedOnly = ref(false)
 const nextPageToken = ref("")
+const statusFilter = ref("")
+const editorTab = ref<"outline" | "materials" | "quizzes" | "info">("outline")
+const collapsedOutlineKeys = ref<Set<string>>(new Set())
 const courseForm = ref<CourseForm>(emptyCourseForm())
 const chapterForm = ref<ChapterForm>(emptyChapterForm())
 const lessonForm = ref<LessonForm>(emptyLessonForm())
@@ -282,6 +287,27 @@ const canDeleteSelectedCourse = computed(() => !!selectedCourseId.value && cours
 const canPublishSelectedCourse = computed(() => !!selectedCourseId.value && courseStatusKey(selectedCourse.value) === "draft")
 const canEditCourseContent = computed(() => !!selectedCourseId.value && courseStatusKey(selectedCourse.value) === "draft")
 const showCourseContentSections = computed(() => !!selectedCourseId.value)
+const statusChips = computed(() => {
+  const counts: Record<string, number> = { published: 0, draft: 0, deprecated: 0 }
+  for (const course of courses.value) {
+    const key = courseStatusKey(course)
+    if (counts[key] !== undefined) counts[key] += 1
+  }
+  return (["published", "draft", "deprecated"] as const).map((key) => ({
+    value: key,
+    label: copy.value.courseStatuses[key],
+    count: counts[key],
+  }))
+})
+const filteredCourses = computed(() => statusFilter.value
+  ? courses.value.filter((course) => courseStatusKey(course) === statusFilter.value)
+  : courses.value)
+const courseFormDirty = computed(() => {
+  if (!selectedCourse.value || !selectedCourseId.value) return false
+  const baseline = courseFormFrom(selectedCourse.value)
+  const current = courseForm.value
+  return (Object.keys(baseline) as (keyof CourseForm)[]).some((key) => String(current[key]) !== String(baseline[key]))
+})
 const selectedLesson = computed(() => lessons.value.find((item) => lessonId(item) === editingLessonId.value) || null)
 const selectedMaterialRecord = computed(() => materials.value.find((item) => materialId(item) === selectedMaterialId.value) || selectedMaterial.value)
 const courseDetailDialogCourseId = computed(() => courseId(courseDetailTarget.value))
@@ -380,6 +406,105 @@ const allQuizItems = computed<QuizListItem[]>(() => {
 const selectedQuizItem = computed(() => allQuizItems.value.find((item) => quizId(item.quiz) === selectedQuizId.value) || null)
 const quizChapterOptions = computed(() => chapters.value.length ? chapters.value : completeChapterRecords.value)
 const quizLessonOptions = computed(() => allLessonItems.value)
+
+type OutlineGroup = { key: string; chapter: JsonRecord | null; lessons: LessonListItem[] }
+const outlineGroups = computed<OutlineGroup[]>(() => {
+  const baseChapters = (chapters.value.length ? chapters.value : completeChapterRecords.value)
+    .slice()
+    .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
+  const groups: OutlineGroup[] = baseChapters.map((chapter) => ({
+    key: chapterId(chapter) || chapterTitle(chapter),
+    chapter,
+    lessons: [],
+  }))
+  const groupsById = new Map<string, OutlineGroup>()
+  for (const group of groups) {
+    const id = chapterId(group.chapter)
+    if (id) groupsById.set(id, group)
+  }
+  const orphanLessons: LessonListItem[] = []
+  for (const item of allLessonItems.value) {
+    const group = groupsById.get(chapterId(item.chapter))
+    if (group) group.lessons.push(item)
+    else orphanLessons.push(item)
+  }
+  for (const group of groups) {
+    group.lessons.sort((a, b) => Number(a.lesson.sort_order || 0) - Number(b.lesson.sort_order || 0))
+  }
+  if (orphanLessons.length) {
+    orphanLessons.sort((a, b) => Number(a.lesson.sort_order || 0) - Number(b.lesson.sort_order || 0))
+    groups.push({ key: "__unassigned__", chapter: null, lessons: orphanLessons })
+  }
+  return groups
+})
+const outlineChapterCount = computed(() => outlineGroups.value.filter((group) => group.chapter).length)
+const materialsTabCount = computed(() => supplementaryMaterialItems.value.length + materials.value.length)
+
+const courseRowMenuItems = computed(() => [
+  { key: "detail", label: copy.value.viewDetails, icon: Eye },
+  { key: "clone", label: copy.value.clone, icon: CopyPlus },
+])
+const chapterRowMenuItems = computed(() => {
+  const items: { key: string; label: string; icon?: any; danger?: boolean }[] = [
+    { key: "detail", label: copy.value.viewDetails, icon: Eye },
+  ]
+  if (canEditCourseContent.value) items.push({ key: "delete", label: copy.value.delete, icon: Trash2, danger: true })
+  return items
+})
+const lessonRowMenuItems = chapterRowMenuItems
+const quizRowMenuItems = chapterRowMenuItems
+const materialRowMenuItems = chapterRowMenuItems
+
+function toggleOutlineGroup(key: string) {
+  const next = new Set(collapsedOutlineKeys.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  collapsedOutlineKeys.value = next
+}
+
+function selectStatusChip(value: string) {
+  statusFilter.value = statusFilter.value === value ? "" : value
+}
+
+function openNewLessonInChapter(chapter: JsonRecord) {
+  selectedChapter.value = chapter
+  openNewLesson()
+}
+
+function onCourseRowMenu(course: JsonRecord, key: string) {
+  if (key === "detail") void openCourseDetailDialog(course)
+  if (key === "clone") void cloneCourse(course)
+}
+
+function onChapterRowMenu(chapter: JsonRecord, key: string) {
+  if (key === "detail") openChapterDetail(chapter)
+  if (key === "delete") deleteChapter(chapter)
+}
+
+function onLessonRowMenu(lesson: JsonRecord, key: string) {
+  if (key === "detail") openLessonDetail(lesson)
+  if (key === "delete") deleteLesson(lesson)
+}
+
+function onQuizRowMenu(quiz: JsonRecord, key: string) {
+  if (key === "detail") openQuizDetail(quiz)
+  if (key === "delete") deleteQuiz(quiz)
+}
+
+function onMaterialRowMenu(material: JsonRecord, key: string) {
+  if (key === "detail") viewMaterial(material)
+  if (key === "delete") deleteMaterial(material)
+}
+
+const questionRowMenuItems = computed(() => [
+  { key: "detail", label: copy.value.viewDetails, icon: Eye },
+  { key: "delete", label: copy.value.delete, icon: Trash2, danger: true },
+])
+
+function onQuestionRowMenu(question: JsonRecord, key: string) {
+  if (key === "detail") viewQuestion(question)
+  if (key === "delete") deleteQuestion(question)
+}
 const courseDetailDialogChapterCount = computed(() => courseDetailDialogComplete.value ? courseDetailDialogChapterRecords.value.length : positiveCount(courseDetailDialogDetail.value?.chapter_count))
 const courseDetailDialogLessonCount = computed(() => {
   if (!courseDetailDialogComplete.value) return positiveCount(courseDetailDialogDetail.value?.lesson_count)
@@ -810,9 +935,14 @@ function quizReadonlyFieldLabel(key: string) {
   return labels[key] || lessonReadonlyFieldLabel(key)
 }
 
+// 复用既有 i18n key（函数型），去掉尾部冒号后作为 apiErrorMessage 的前缀文案
+function uploadFailedText() {
+  return t.value.resourcePackFilesAdmin.toasts.fileUploadFailed("").replace(/[:：]\s*$/, "")
+}
+
 function quizTypeLabel(value: unknown) {
-  if (value === 1) return (copy.value as any).quizTypeMustPass || '必过测验'
-  if (value === 2) return (copy.value as any).quizTypeSkippable || '可跳过/自助完成测验'
+  if (value === 1) return (copy.value as any).quizTypeMustPass
+  if (value === 2) return (copy.value as any).quizTypeSkippable
   return String(value || "-")
 }
 
@@ -1106,6 +1236,8 @@ async function selectCourse(course: JsonRecord) {
   selectedCourse.value = course
   courseForm.value = courseFormFrom(course)
   resetContent()
+  editorTab.value = "outline"
+  collapsedOutlineKeys.value = new Set()
   courseView.value = "detail"
   await Promise.all([loadCourseDetail(), loadCompleteCourse(), loadChapters(), loadMaterials(), loadSupplementaryMaterial()])
 }
@@ -1258,11 +1390,11 @@ async function cloneCourse(course: JsonRecord) {
         from_course_id: id,
       })
     })
-    toast.success("课程克隆成功")
+    toast.success((copy.value.toasts as any).courseCloneSuccess)
     await loadCourses()
   } catch (err) {
     console.error(err)
-    toast.error(apiErrorMessage(err, "课程克隆失败"))
+    toast.error(apiErrorMessage(err, (copy.value.toasts as any).courseCloneFailed))
   } finally {
     cloningCourseId.value = ""
   }
@@ -1283,7 +1415,7 @@ async function publishCourse() {
   } catch (err: any) {
     console.error(err)
     if (err?.status === 409) {
-      toast.error(apiErrorMessage(err, (copy.value.toasts as any).coursePublishMissingConfig || "课程发布失败，请检查下方带有「缺少内容」标签的章节或课时并完善配置"))
+      toast.error(apiErrorMessage(err, (copy.value.toasts as any).coursePublishMissingConfig))
     } else {
       toast.error(apiErrorMessage(err, copy.value.toasts.coursePublishFailed))
     }
@@ -1401,7 +1533,7 @@ async function saveChapter() {
   const targetSort = Number(chapterForm.value.sort_order || 1)
   const isConflict = chapters.value.some(c => Number(c.sort_order || 0) === targetSort && chapterId(c) !== editingChapterId.value)
   if (isConflict) {
-    toast.error((copy.value.toasts as any)?.duplicateChapterSort || "该排序序号已被其他章节使用，请更换")
+    toast.error((copy.value.toasts as any)?.duplicateChapterSort)
     return
   }
 
@@ -1576,10 +1708,10 @@ async function handleLessonFileUpload(event: Event) {
     lessonForm.value.asset_file_hash = hashHex
     
     await saveLesson()
-    toast.success((copy.value.toasts as any)?.uploadSuccess || "课时资产直传并配置成功")
+    toast.success(t.value.resourcePackFilesAdmin.toasts.fileUploadSuccess)
   } catch (err) {
     console.error(err)
-    toast.error(apiErrorMessage(err, (copy.value.toasts as any)?.uploadFailed || "上传失败"))
+    toast.error(apiErrorMessage(err, uploadFailedText()))
   } finally {
     uploadingLesson.value = false
     if (lessonFileInput.value) lessonFileInput.value.value = ""
@@ -1598,14 +1730,14 @@ async function saveLesson() {
     return
   }
   if (lessonForm.value.lesson_type === '7' && !lessonForm.value.asset_object_key.trim()) {
-    toast.error((copy.value.toasts as any)?.externalUrlRequired || "外部链接不能为空 (External URL required)")
+    toast.error(copy.value.toasts.materialUrlRequired)
     return
   }
 
   const targetSort = Number(lessonForm.value.sort_order || 1)
   const isConflict = allLessonItems.value.some(item => chapterId(item.chapter) === targetChapterId && Number(item.lesson.sort_order || 0) === targetSort && lessonId(item.lesson) !== editingLessonId.value)
   if (isConflict) {
-    toast.error((copy.value.toasts as any)?.duplicateLessonSort || "该章节下已有相同排序的课时，请更换")
+    toast.error((copy.value.toasts as any)?.duplicateLessonSort)
     return
   }
 
@@ -1633,7 +1765,7 @@ async function saveLesson() {
       toast.success(copy.value.toasts.lessonCreated)
       if ([1, 3, 4, 5, 6].includes(type)) {
         editingLessonId.value = String(res.lesson_ulid)
-        toast.info("请继续点击下方按钮上传课时文件 (视频/PDF等)")
+        toast.info((copy.value.toasts as any).lessonUploadFilePrompt)
         await Promise.all([loadLessons(), loadCompleteCourse(), loadCourseDetail()])
       } else {
         await Promise.all([loadLessons(), loadCompleteCourse(), loadCourseDetail()])
@@ -1817,7 +1949,7 @@ async function saveSupplementaryItem() {
     return
   }
   if (isSupplementaryAssetRequired(type) && !supplementaryItemForm.value.url.trim()) {
-    toast.error((copy.value.toasts as any)?.externalUrlRequired || "外部链接不能为空 (URL required)")
+    toast.error(copy.value.toasts.materialUrlRequired)
     return
   }
   const records = supplementaryEditableRecords()
@@ -1956,10 +2088,10 @@ async function handleMaterialFileUpload(event: Event) {
     materialForm.value.file_size = String(file.size)
     
     await saveMaterial()
-    toast.success((copy.value.toasts as any)?.uploadSuccess || "文件直传并配置成功")
+    toast.success(t.value.resourcePackFilesAdmin.toasts.fileUploadSuccess)
   } catch (err) {
     console.error(err)
-    toast.error(apiErrorMessage(err, (copy.value.toasts as any)?.uploadFailed || "上传失败"))
+    toast.error(apiErrorMessage(err, uploadFailedText()))
   } finally {
     uploadingMaterial.value = false
     if (materialFileInput.value) materialFileInput.value.value = ""
@@ -2004,10 +2136,10 @@ async function handleSupplementaryFileUpload(event: Event) {
     supplementaryItemForm.value.url = String(uploadRes.object_key)
     
     await saveSupplementaryItem()
-    toast.success((copy.value.toasts as any)?.uploadSuccess || "上传成功")
+    toast.success(t.value.resourcePackFilesAdmin.toasts.fileUploadSuccess)
   } catch (err) {
     console.error(err)
-    toast.error((copy.value.toasts as any)?.uploadFailed || "上传失败")
+    toast.error(uploadFailedText())
   } finally {
     uploadingSupplementary.value = false
     if (supplementaryFileInput.value) supplementaryFileInput.value.value = ""
@@ -2016,14 +2148,14 @@ async function handleSupplementaryFileUpload(event: Event) {
 
 async function saveMaterial() {
   if (!selectedCourseId.value || !materialForm.value.title.trim()) {
-    toast.error(copy.value.toasts.materialFileRequired || "Title required")
+    toast.error(copy.value.toasts.materialFileRequired)
     return
   }
 
   const targetSort = Number(materialForm.value.sort_order || 1)
   const isConflict = materials.value.some(m => Number(m.sort_order || 0) === targetSort && materialId(m) !== editingMaterialId.value)
   if (isConflict) {
-    toast.error((copy.value.toasts as any)?.duplicateMaterialSort || "该课程下已有相同排序的资料，请更换")
+    toast.error((copy.value.toasts as any)?.duplicateMaterialSort)
     return
   }
 
@@ -2439,7 +2571,7 @@ async function saveQuestion({ closeDialog = true, resetEditor = true, silentSucc
   const targetSort = Number(questionForm.value.sort_order || 1)
   const isConflict = questions.value.some(q => Number(q.sort_order || 0) === targetSort && questionId(q) !== editingQuestionId.value)
   if (isConflict) {
-    toast.error((copy.value.toasts as any)?.duplicateQuestionSort || "该课检下已有相同排序的题目，请更换")
+    toast.error((copy.value.toasts as any)?.duplicateQuestionSort)
     return ""
   }
   const mediaJson = questionForm.value.media_items_json.trim() || "[]"
@@ -2575,21 +2707,21 @@ async function saveOptionForQuestion(questionIdValue = selectedQuestionId.value,
 
   const qType = Number(selectedQuestion.value?.question_type || 0)
   if (qType === 3 && !editingOptionId.value && options.value.length >= 2) {
-    toast.error((copy.value.toasts as any)?.judgementMaxOptions || "判断题最多只能有 2 个选项")
+    toast.error((copy.value.toasts as any)?.judgementMaxOptions)
     return false
   }
 
   if ((qType === 1 || qType === 3) && optionForm.value.is_correct) {
     const hasOtherCorrect = options.value.some(o => o.is_correct && optionId(o) !== editingOptionId.value)
     if (hasOtherCorrect) {
-      toast.error((copy.value.toasts as any)?.singleCorrectOptionLimit || "该题型只能有一个正确选项，请先取消其他选项的正确答案状态")
+      toast.error((copy.value.toasts as any)?.singleCorrectOptionLimit)
       return false
     }
   }
   const targetSort = Number(optionForm.value.sort_order || 1)
   const isConflict = options.value.some(o => Number(o.sort_order || 0) === targetSort && optionId(o) !== editingOptionId.value)
   if (isConflict) {
-    toast.error((copy.value.toasts as any)?.duplicateOptionSort || "该题目下已有相同排序的选项，请更换")
+    toast.error((copy.value.toasts as any)?.duplicateOptionSort)
     return false
   }
 
@@ -2831,7 +2963,7 @@ onMounted(() => {
                   </label>
                   <details class="group md:col-span-2">
                     <summary class="inline-flex cursor-pointer select-none items-center gap-1 rounded-lg text-xs font-medium text-slate-500 transition-colors duration-150 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60 focus-visible:ring-offset-2">
-                      {{ (copy as any).advancedConfig || '高级配置' }}
+                      {{ (copy as any).advancedConfig }}
                       <ChevronDown class="h-4 w-4 transition-transform duration-200 group-open:rotate-180" />
                     </summary>
                     <div class="mt-4 grid gap-3 md:grid-cols-1">
@@ -2888,7 +3020,7 @@ onMounted(() => {
               <div class="ui-modal-head">
                 <div class="min-w-0">
                   <h2 class="text-[15px] font-semibold text-ink">{{ copy.courseTopData }}</h2>
-                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ courseDetailDialogCourseId || "-" }}</p>
+                  <p class="mt-0.5"><UlidChip :value="courseDetailDialogCourseId" /></p>
                 </div>
                 <button class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700" type="button" :aria-label="copy.close" @click="closeCourseDetailDialog">
                   <X class="h-4 w-4" />
@@ -2927,9 +3059,27 @@ onMounted(() => {
       </Transition>
     </Teleport>
 
-    <section v-if="courseView === 'list'" class="ui-card overflow-hidden">
+    <Transition name="fade" mode="out-in">
+    <section v-if="courseView === 'list'" key="course-list" class="ui-card overflow-hidden">
       <div class="border-b border-slate-100 px-4 py-4 md:px-5">
-        <div class="grid gap-3 lg:grid-cols-[1fr_auto]">
+        <div class="flex flex-wrap items-center gap-2" role="tablist">
+          <button
+            v-for="chip in statusChips"
+            :key="chip.value"
+            type="button"
+            role="tab"
+            :aria-selected="statusFilter === chip.value"
+            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+            :class="statusFilter === chip.value
+              ? 'bg-accent-600 text-white shadow-sm'
+              : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+            @click="selectStatusChip(chip.value)"
+          >
+            {{ chip.label }}
+            <span class="tnum rounded-full px-1.5 text-[11px]" :class="statusFilter === chip.value ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'">{{ chip.count }}</span>
+          </button>
+        </div>
+        <div class="mt-3 grid gap-3 lg:grid-cols-[1fr_auto]">
           <div class="relative min-w-0">
             <input v-model="categoryFilter" class="ui-input pr-9" :placeholder="copy.categoryPlaceholder" />
             <button
@@ -2954,34 +3104,38 @@ onMounted(() => {
         <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
         {{ copy.loading }}
       </div>
-      <div v-else-if="!courses.length" class="ui-empty">
+      <div v-else-if="!filteredCourses.length" class="ui-empty">
         <div class="ui-empty-icon"><BookOpen class="h-5 w-5" /></div>
-        <p class="text-sm font-medium text-slate-600">{{ copy.emptyCourses }}</p>
+        <p class="text-sm font-medium text-slate-600">{{ courses.length ? t.common.noResults : copy.emptyCourses }}</p>
       </div>
       <div v-else>
-        <div class="hidden grid-cols-[minmax(0,1fr)_120px_260px_120px_180px] gap-6 border-b border-slate-200/70 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500 lg:grid">
+        <div class="hidden grid-cols-[minmax(0,1fr)_110px_220px_120px_150px_20px] gap-6 border-b border-slate-200/70 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500 lg:grid">
           <span>{{ copy.columns.course }}</span>
           <span>{{ copy.columns.version }}</span>
           <span>{{ copy.columns.updatedAt }}</span>
           <span class="text-right">{{ copy.columns.status }}</span>
           <span class="text-right">{{ copy.columns.action }}</span>
+          <span aria-hidden="true"></span>
         </div>
         <div
-          v-for="course in courses"
+          v-for="course in filteredCourses"
           :key="courseId(course)"
           class="block w-full cursor-pointer border-b border-slate-100 px-4 py-4 text-left transition-colors duration-150 last:border-b-0 hover:bg-slate-50 md:py-3"
-          :class="courseId(course) === selectedCourseId ? 'bg-accent-50/60' : ''"
+          :class="[
+            courseId(course) === selectedCourseId ? 'bg-accent-50/60' : '',
+            courseStatusKey(course) === 'deprecated' ? 'opacity-60 hover:opacity-100' : '',
+          ]"
           role="button"
           tabindex="0"
           @click="selectCourse(course)"
           @keyup.enter="selectCourse(course)"
         >
-          <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_120px_260px_120px_180px] lg:items-center lg:gap-6">
+          <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_110px_220px_120px_150px_20px] lg:items-center lg:gap-6">
             <div class="min-w-0">
               <div class="break-words text-sm font-medium text-ink lg:truncate">{{ courseTitle(course) }}</div>
               <div class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                 <span class="max-w-full break-words">{{ course.category_tips || copy.uncategorized }}</span>
-                <span class="tnum max-w-full break-all">ID: {{ courseId(course) || "-" }}</span>
+                <UlidChip :value="courseId(course)" />
               </div>
             </div>
             <div class="flex items-center justify-between gap-3 py-1 text-sm text-slate-600 lg:block lg:p-0">
@@ -2998,18 +3152,14 @@ onMounted(() => {
                 {{ courseStatusLabel(course) }}
               </span>
             </span>
-            <div class="flex flex-col gap-2 sm:flex-row lg:items-center lg:justify-end">
-              <button class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click.stop="openCourseDetailDialog(course)">
-                {{ copy.viewDetails }}
-              </button>
+            <div class="flex items-center gap-1 lg:justify-end">
               <button class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-accent-700 transition-colors duration-150 hover:bg-accent-50" type="button" @click.stop="selectCourse(course)">
                 {{ copy.edit }}
               </button>
-              <button class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-50" type="button" :disabled="cloningCourseId === courseId(course)" @click.stop="cloneCourse(course)">
-                <Loader2 v-if="cloningCourseId === courseId(course)" class="mr-1 h-3.5 w-3.5 animate-spin text-accent-500" />
-                克隆
-              </button>
+              <Loader2 v-if="cloningCourseId === courseId(course)" class="h-3.5 w-3.5 animate-spin text-accent-500" />
+              <RowMenu :items="courseRowMenuItems" @select="(key) => onCourseRowMenu(course, key)" />
             </div>
+            <ChevronRight class="hidden h-4 w-4 shrink-0 text-slate-300 lg:block" aria-hidden="true" />
           </div>
         </div>
       </div>
@@ -3020,17 +3170,50 @@ onMounted(() => {
       </div>
     </section>
 
-    <div v-else class="space-y-4 md:space-y-6">
-      <section class="ui-card overflow-hidden">
-        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="min-w-0">
-              <h2 class="text-[15px] font-semibold text-ink">{{ selectedCourseId ? copy.courseTopData : copy.newCourse }}</h2>
-              <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ selectedCourseId || copy.fillCourseHint }}</p>
+    <div v-else key="course-editor" class="space-y-4 md:space-y-6">
+      <section class="ui-card p-4 md:p-5">
+        <div class="flex flex-wrap items-center gap-3">
+          <button class="ui-btn ui-btn-secondary px-2.5 sm:px-3.5" type="button" @click="backToCourseList">
+            <ArrowLeft class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ t.common.backToList }}</span>
+          </button>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="max-w-full truncate text-[15px] font-semibold text-ink">{{ selectedCourseId ? courseTitle(selectedCourse) : copy.newCourse }}</h2>
+              <span v-if="selectedCourseId" class="ui-badge shrink-0" :class="badgeClass(selectedCourseStatusBadge)">
+                {{ courseStatusLabel(selectedCourse) }}
+              </span>
+              <span v-if="selectedCourseId" class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.columns.version }} {{ versionOf(selectedCourse) }}</span>
             </div>
-            <span v-if="selectedCourseId" class="ui-badge" :class="badgeClass(selectedCourseStatusBadge)">
-              {{ courseStatusLabel(selectedCourse) }}
-            </span>
+            <div class="mt-1"><UlidChip :value="selectedCourseId" /></div>
+          </div>
+        </div>
+        <div class="mt-4 overflow-x-auto">
+          <div class="ui-tabs w-max" role="tablist">
+            <button v-if="showCourseContentSections" class="ui-tab" :class="editorTab === 'outline' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="editorTab === 'outline'" @click="editorTab = 'outline'">
+              {{ copy.chapterListTitle }}
+              <span v-if="outlineChapterCount" class="tnum rounded bg-slate-200/70 px-1.5 text-[11px] text-slate-500">{{ outlineChapterCount }}</span>
+            </button>
+            <button v-if="showCourseContentSections" class="ui-tab" :class="editorTab === 'materials' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="editorTab === 'materials'" @click="editorTab = 'materials'">
+              {{ copy.materialsTitle }}
+              <span v-if="materialsTabCount" class="tnum rounded bg-slate-200/70 px-1.5 text-[11px] text-slate-500">{{ materialsTabCount }}</span>
+            </button>
+            <button v-if="showCourseContentSections" class="ui-tab" :class="editorTab === 'quizzes' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="editorTab === 'quizzes'" @click="editorTab = 'quizzes'">
+              {{ copy.quizBankTitle }}
+              <span v-if="allQuizItems.length" class="tnum rounded bg-slate-200/70 px-1.5 text-[11px] text-slate-500">{{ allQuizItems.length }}</span>
+            </button>
+            <button class="ui-tab" :class="editorTab === 'info' || !showCourseContentSections ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="editorTab === 'info' || !showCourseContentSections" @click="editorTab = 'info'">
+              {{ copy.courseTopData }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section v-show="editorTab === 'info' || !showCourseContentSections" class="ui-card overflow-hidden">
+        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+          <div class="min-w-0">
+            <h2 class="text-[15px] font-semibold text-ink">{{ copy.courseTopData }}</h2>
+            <p class="mt-0.5 text-xs text-slate-400">{{ copy.fillCourseHint }}</p>
           </div>
         </div>
 
@@ -3050,7 +3233,7 @@ onMounted(() => {
             </label>
             <details class="group lg:col-span-2">
               <summary class="inline-flex cursor-pointer select-none items-center gap-1 rounded-lg text-xs font-medium text-slate-500 transition-colors duration-150 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60 focus-visible:ring-offset-2">
-                {{ (copy as any).advancedConfig || '高级配置' }}
+                {{ (copy as any).advancedConfig }}
                 <ChevronDown class="h-4 w-4 transition-transform duration-200 group-open:rotate-180" />
               </summary>
               <div class="mt-4 grid gap-3 lg:grid-cols-1">
@@ -3081,20 +3264,6 @@ onMounted(() => {
               <span class="ui-label">{{ copy.thumbnailFileHash }}</span>
               <input v-model="courseForm.thumbnail_file_hash" class="ui-input" />
             </label>
-            <div class="flex flex-col gap-2 sm:flex-row lg:col-span-2">
-              <button class="ui-btn ui-btn-primary w-full sm:w-auto" :disabled="savingCourse" type="submit">
-                <Loader2 v-if="savingCourse" class="h-4 w-4 animate-spin" />
-                <Save v-else class="h-4 w-4" />
-                {{ savingCourse ? copy.saving : copy.saveCourse }}
-              </button>
-              <button v-if="canPublishSelectedCourse" class="ui-btn ui-btn-secondary w-full sm:w-auto" :disabled="!selectedCourseId || publishing" type="button" @click="publishCourse">
-                {{ publishing ? copy.publishing : copy.publishCourse }}
-              </button>
-              <button v-if="canDeleteSelectedCourse" class="ui-btn ui-btn-danger w-full sm:w-auto" :disabled="!selectedCourseId" type="button" @click="deleteCourse">
-                <Trash2 class="h-4 w-4" />
-                {{ copy.deleteCourse }}
-              </button>
-            </div>
           </form>
         </div>
       </section>
@@ -3117,7 +3286,7 @@ onMounted(() => {
                     </div>
                     <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                       <div class="break-words text-sm font-medium text-ink">{{ courseTitle(pendingDeleteCourse) }}</div>
-                      <div class="tnum mt-1 break-all text-xs text-slate-400">{{ courseId(pendingDeleteCourse) }}</div>
+                      <div class="mt-1"><UlidChip :value="courseId(pendingDeleteCourse)" /></div>
                       <div class="tnum mt-1 text-xs text-slate-400">{{ copy.readonlyCourseFieldLabels.version }}: {{ versionOf(pendingDeleteCourse) }}</div>
                     </div>
                   </div>
@@ -3133,63 +3302,104 @@ onMounted(() => {
           </Transition>
         </Teleport>
 
-      <section class="ui-card overflow-hidden" :class="!selectedCourseId ? 'opacity-50' : ''">
+      <section v-show="editorTab === 'outline'" class="ui-card overflow-hidden" :class="!selectedCourseId ? 'opacity-50' : ''">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 md:px-5">
           <div class="min-w-0">
             <h2 class="text-[15px] font-semibold text-ink">{{ copy.chapterListTitle }}</h2>
             <p class="mt-0.5 text-xs text-slate-400">{{ copy.chapterListDescription }}</p>
           </div>
-          <button v-if="canEditCourseContent" class="ui-btn ui-btn-primary" :disabled="!selectedCourseId" type="button" @click="newChapter">
-            <Plus class="h-4 w-4" />
-            {{ copy.newChapter }}
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button v-if="canEditCourseContent" class="ui-btn ui-btn-secondary" :disabled="!selectedCourseId" type="button" @click="openNewLesson">
+              <Plus class="h-4 w-4" />
+              {{ copy.newLesson }}
+            </button>
+            <button v-if="canEditCourseContent" class="ui-btn ui-btn-primary" :disabled="!selectedCourseId" type="button" @click="newChapter">
+              <Plus class="h-4 w-4" />
+              {{ copy.newChapter }}
+            </button>
+          </div>
         </div>
-        <div v-if="chaptersLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-center text-sm text-slate-400">
+        <div v-if="chaptersLoading || completeLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-center text-sm text-slate-400">
           <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
           {{ copy.loading }}
         </div>
-        <div v-else-if="!chapters.length" class="ui-empty">
+        <div v-else-if="!outlineGroups.length" class="ui-empty">
           <div class="ui-empty-icon"><Inbox class="h-5 w-5" /></div>
           <p class="text-sm font-medium text-slate-600">{{ copy.emptyChapters }}</p>
         </div>
-        <div v-else>
-          <div class="hidden grid-cols-[minmax(0,1fr)_110px_110px_240px] gap-6 border-b border-slate-200/70 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500 lg:grid">
-            <span>{{ copy.chapterColumns.chapter }}</span>
-            <span class="text-center">{{ copy.chapterColumns.sort }}</span>
-            <span class="text-center">{{ copy.chapterColumns.version }}</span>
-            <span class="text-center">{{ copy.chapterColumns.action }}</span>
-          </div>
-          <div
-            v-for="chapter in chapters"
-            :key="chapterId(chapter)"
-            class="grid w-full gap-3 border-b border-slate-100 px-4 py-4 text-left transition-colors duration-150 last:border-b-0 hover:bg-slate-50 lg:grid-cols-[minmax(0,1fr)_110px_110px_240px] lg:items-center lg:gap-6 lg:py-3"
-            :class="chapterId(chapter) === selectedChapterId ? 'bg-accent-50/60' : ''"
-          >
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 overflow-hidden">
-                <span class="truncate text-sm font-medium text-ink">{{ chapterTitle(chapter) }}</span>
-                <span v-if="isChapterEmpty(chapter)" class="ui-badge shrink-0 border-red-200 bg-red-50 text-red-700">{{ (copy as any).missingConfig || '缺少内容' }}</span>
+        <div v-else class="space-y-3 p-4 md:p-5">
+          <article v-for="group in outlineGroups" :key="group.key" class="overflow-hidden rounded-lg ring-1 ring-slate-900/5">
+            <div
+              class="flex flex-wrap items-center gap-2 bg-slate-50/60 px-3.5 py-3"
+              :class="[
+                collapsedOutlineKeys.has(group.key) ? '' : 'border-b border-slate-100',
+                group.chapter && chapterId(group.chapter) === selectedChapterId ? 'bg-accent-50/60' : '',
+              ]"
+            >
+              <button
+                type="button"
+                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
+                :aria-expanded="!collapsedOutlineKeys.has(group.key)"
+                :title="collapsedOutlineKeys.has(group.key) ? t.common.expand : t.common.collapse"
+                @click="toggleOutlineGroup(group.key)"
+              >
+                <ChevronDown class="h-4 w-4 transition-transform duration-200" :class="collapsedOutlineKeys.has(group.key) ? '-rotate-90' : ''" />
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="max-w-full truncate text-sm font-medium text-ink">{{ group.chapter ? chapterTitle(group.chapter) : copy.unselectedChapter }}</span>
+                  <span v-if="group.chapter && isChapterEmpty(group.chapter)" class="ui-badge shrink-0 border-red-200 bg-red-50 text-red-700">{{ (copy as any).missingConfig }}</span>
+                  <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.countText(group.lessons.length) }}</span>
+                  <span v-if="group.chapter" class="tnum hidden shrink-0 text-xs text-slate-400 sm:inline">{{ copy.sortMeta(group.chapter.sort_order || 0) }}</span>
+                </div>
+                <div v-if="group.chapter" class="mt-0.5"><UlidChip :value="chapterId(group.chapter)" /></div>
               </div>
-              <div class="tnum mt-0.5 truncate text-xs text-slate-400">ID: {{ chapterId(chapter) || "-" }}</div>
+              <div v-if="group.chapter" class="flex shrink-0 items-center gap-1">
+                <button v-if="canEditCourseContent" class="hidden h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900 sm:inline-flex" type="button" @click="openNewLessonInChapter(group.chapter)">
+                  <Plus class="mr-1 h-3.5 w-3.5" />
+                  {{ copy.newLesson }}
+                </button>
+                <button v-if="canEditCourseContent" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-accent-700 transition-colors duration-150 hover:bg-accent-50" type="button" @click="editChapter(group.chapter)">
+                  {{ copy.editChapter }}
+                </button>
+                <button v-else class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click="openChapterDetail(group.chapter)">
+                  {{ copy.viewDetails }}
+                </button>
+                <RowMenu :items="chapterRowMenuItems" @select="(key) => group.chapter && onChapterRowMenu(group.chapter, key)" />
+              </div>
             </div>
-            <div class="tnum text-sm text-slate-600 lg:text-center">
-              <span class="ui-label mr-2 lg:hidden">{{ copy.chapterColumns.sort }}</span>{{ chapter.sort_order || 0 }}
+            <div v-show="!collapsedOutlineKeys.has(group.key)">
+              <div v-if="!group.lessons.length" class="px-4 py-4 text-sm text-slate-400">{{ copy.emptyLessons }}</div>
+              <div v-else class="divide-y divide-slate-100">
+                <div
+                  v-for="item in group.lessons"
+                  :key="lessonId(item.lesson)"
+                  class="flex flex-wrap items-center gap-2 px-3.5 py-2.5 transition-colors duration-150 hover:bg-slate-50 sm:pl-8"
+                  :class="lessonId(item.lesson) === editingLessonId ? 'bg-accent-50/60' : ''"
+                >
+                  <CornerDownRight class="hidden h-3.5 w-3.5 shrink-0 text-slate-300 sm:block" aria-hidden="true" />
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="max-w-full truncate text-sm font-medium text-ink">{{ lessonTitle(item.lesson) }}</span>
+                      <span class="ui-badge shrink-0 border-slate-200 bg-slate-50 text-slate-600">{{ lessonTypeLabel(item.lesson.lesson_type) }}</span>
+                      <span v-if="isLessonEmpty(item.lesson)" class="ui-badge shrink-0 border-red-200 bg-red-50 text-red-700">{{ (copy as any).missingConfig }}</span>
+                      <span class="tnum hidden shrink-0 text-xs text-slate-400 sm:inline">{{ copy.sortMeta(item.lesson.sort_order || 0) }}</span>
+                    </div>
+                    <div class="mt-0.5"><UlidChip :value="lessonId(item.lesson)" /></div>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-1">
+                    <button v-if="canEditCourseContent" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-accent-700 transition-colors duration-150 hover:bg-accent-50" type="button" @click="editLesson(item.lesson)">
+                      {{ copy.editLesson }}
+                    </button>
+                    <button v-else class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click="openLessonDetail(item.lesson)">
+                      {{ copy.viewDetails }}
+                    </button>
+                    <RowMenu :items="lessonRowMenuItems" @select="(key) => onLessonRowMenu(item.lesson, key)" />
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="tnum text-sm text-slate-600 lg:text-center">
-              <span class="ui-label mr-2 lg:hidden">{{ copy.chapterColumns.version }}</span>{{ chapter.version || 0 }}
-            </div>
-            <div class="flex items-center justify-start gap-2 lg:justify-center">
-              <button class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click="openChapterDetail(chapter)">
-                {{ copy.viewDetails }}
-              </button>
-              <button v-if="canEditCourseContent" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-accent-700 transition-colors duration-150 hover:bg-accent-50" type="button" @click="editChapter(chapter)">
-                {{ copy.editChapter }}
-              </button>
-              <button v-if="canEditCourseContent" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-red-600 transition-colors duration-150 hover:bg-red-50" type="button" @click="deleteChapter(chapter)">
-                {{ copy.delete }}
-              </button>
-            </div>
-          </div>
+          </article>
         </div>
       </section>
 
@@ -3210,8 +3420,8 @@ onMounted(() => {
 
                 <div class="ui-modal-body">
                   <div v-if="chapterDialogMode !== 'create'" class="ui-tabs mb-4" role="tablist">
-                    <button class="ui-tab" :class="chapterActiveTab === 'basic' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="chapterActiveTab === 'basic'" @click="chapterActiveTab = 'basic'">{{ (copy as any).basicInfo || '基本信息' }}</button>
-                    <button class="ui-tab" :class="chapterActiveTab === 'prerequisites' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="chapterActiveTab === 'prerequisites'" @click="chapterActiveTab = 'prerequisites'">{{ (copy as any).prerequisites || '前置条件' }}</button>
+                    <button class="ui-tab" :class="chapterActiveTab === 'basic' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="chapterActiveTab === 'basic'" @click="chapterActiveTab = 'basic'">{{ (copy as any).basicInfo }}</button>
+                    <button class="ui-tab" :class="chapterActiveTab === 'prerequisites' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="chapterActiveTab === 'prerequisites'" @click="chapterActiveTab = 'prerequisites'">{{ (copy as any).prerequisites }}</button>
                   </div>
                   <div v-show="chapterActiveTab === 'basic'">
                     <div v-if="chapterDialogMode === 'detail'" class="rounded-lg p-4 ring-1 ring-slate-900/5">
@@ -3272,7 +3482,7 @@ onMounted(() => {
                   </div>
                   <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                     <div class="break-words text-sm font-medium text-ink">{{ chapterTitle(pendingDeleteChapter) }}</div>
-                    <div class="tnum mt-1 break-all text-xs text-slate-400">{{ chapterId(pendingDeleteChapter) }}</div>
+                    <div class="mt-1"><UlidChip :value="chapterId(pendingDeleteChapter)" /></div>
                   </div>
                 </div>
                 <div class="ui-modal-foot">
@@ -3286,71 +3496,6 @@ onMounted(() => {
           </div>
         </Transition>
       </Teleport>
-
-      <section class="ui-card overflow-hidden" :class="!selectedCourseId ? 'opacity-50' : ''">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 md:px-5">
-          <div class="min-w-0">
-            <h2 class="text-[15px] font-semibold text-ink">{{ copy.lessonListTitle }}</h2>
-            <p class="mt-0.5 text-xs text-slate-400">{{ copy.lessonListDescription }}</p>
-          </div>
-          <button v-if="canEditCourseContent" class="ui-btn ui-btn-primary" :disabled="!selectedCourseId" type="button" @click="openNewLesson">
-            <Plus class="h-4 w-4" />
-            {{ copy.newLesson }}
-          </button>
-        </div>
-        <div v-if="completeLoading || lessonsLoading" class="flex items-center justify-center gap-2 px-4 py-12 text-center text-sm text-slate-400">
-          <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
-          {{ copy.loading }}
-        </div>
-        <div v-else-if="!allLessonItems.length" class="ui-empty">
-          <div class="ui-empty-icon"><FileText class="h-5 w-5" /></div>
-          <p class="text-sm font-medium text-slate-600">{{ copy.emptyLessons }}</p>
-        </div>
-        <div v-else>
-          <div class="hidden grid-cols-[minmax(0,1fr)_220px_100px_100px_240px] gap-6 border-b border-slate-200/70 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500 lg:grid">
-            <span>{{ copy.lessonColumns.lesson }}</span>
-            <span>{{ copy.lessonColumns.chapter }}</span>
-            <span class="text-center">{{ copy.lessonColumns.sort }}</span>
-            <span class="text-center">{{ copy.lessonColumns.type }}</span>
-            <span class="text-center">{{ copy.lessonColumns.action }}</span>
-          </div>
-          <div
-            v-for="item in allLessonItems"
-            :key="lessonId(item.lesson)"
-            class="grid w-full gap-3 border-b border-slate-100 px-4 py-4 text-left transition-colors duration-150 last:border-b-0 hover:bg-slate-50 lg:grid-cols-[minmax(0,1fr)_220px_100px_100px_240px] lg:items-center lg:gap-6 lg:py-3"
-            :class="lessonId(item.lesson) === editingLessonId ? 'bg-accent-50/60' : ''"
-          >
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 overflow-hidden">
-                <span class="truncate text-sm font-medium text-ink">{{ lessonTitle(item.lesson) }}</span>
-                <span v-if="isLessonEmpty(item.lesson)" class="ui-badge shrink-0 border-red-200 bg-red-50 text-red-700">{{ (copy as any).missingConfig || '缺少内容' }}</span>
-              </div>
-              <div class="tnum mt-0.5 truncate text-xs text-slate-400">ID: {{ lessonId(item.lesson) || "-" }}</div>
-            </div>
-            <div class="min-w-0 text-sm text-slate-600">
-              <span class="ui-label mr-2 lg:hidden">{{ copy.lessonColumns.chapter }}</span>
-              <span class="truncate">{{ chapterTitle(item.chapter) }}</span>
-            </div>
-            <div class="tnum text-sm text-slate-600 lg:text-center">
-              <span class="ui-label mr-2 lg:hidden">{{ copy.lessonColumns.sort }}</span>{{ item.lesson.sort_order || 0 }}
-            </div>
-            <div class="text-sm text-slate-600 lg:text-center">
-              <span class="ui-label mr-2 lg:hidden">{{ copy.lessonColumns.type }}</span>{{ lessonTypeLabel(item.lesson.lesson_type) }}
-            </div>
-            <div class="flex items-center justify-start gap-2 lg:justify-center">
-              <button class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click="openLessonDetail(item.lesson)">
-                {{ copy.viewDetails }}
-              </button>
-              <button v-if="canEditCourseContent" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-accent-700 transition-colors duration-150 hover:bg-accent-50" type="button" @click="editLesson(item.lesson)">
-                {{ copy.editLesson }}
-              </button>
-              <button v-if="canEditCourseContent" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-red-600 transition-colors duration-150 hover:bg-red-50" type="button" @click="deleteLesson(item.lesson)">
-                {{ copy.delete }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
 
       <Teleport to="body">
         <Transition name="fade">
@@ -3369,15 +3514,15 @@ onMounted(() => {
 
                 <div class="ui-modal-body">
                   <div v-if="lessonDialogMode !== 'create'" class="ui-tabs mb-4" role="tablist">
-                    <button class="ui-tab" :class="lessonActiveTab === 'basic' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="lessonActiveTab === 'basic'" @click="lessonActiveTab = 'basic'">{{ (copy as any).basicInfo || '基本信息' }}</button>
-                    <button class="ui-tab" :class="lessonActiveTab === 'prerequisites' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="lessonActiveTab === 'prerequisites'" @click="lessonActiveTab = 'prerequisites'">{{ (copy as any).prerequisites || '前置条件' }}</button>
+                    <button class="ui-tab" :class="lessonActiveTab === 'basic' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="lessonActiveTab === 'basic'" @click="lessonActiveTab = 'basic'">{{ (copy as any).basicInfo }}</button>
+                    <button class="ui-tab" :class="lessonActiveTab === 'prerequisites' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="lessonActiveTab === 'prerequisites'" @click="lessonActiveTab = 'prerequisites'">{{ (copy as any).prerequisites }}</button>
                   </div>
                   <div v-show="lessonActiveTab === 'basic'">
                     <div v-if="lessonDialogMode === 'detail'" class="space-y-4">
                     <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                       <div class="text-xs font-medium text-accent-700">{{ copy.ownerChapter }}</div>
                       <div class="mt-1 text-sm font-semibold text-ink">{{ selectedLessonOwnerChapter ? chapterTitle(selectedLessonOwnerChapter) : (selectedChapterId ? chapterTitle(selectedChapter) : copy.unselectedChapter) }}</div>
-                      <div class="tnum mt-1 break-all text-xs text-slate-400">ID: {{ selectedLessonOwnerChapter ? chapterId(selectedLessonOwnerChapter) : (selectedChapterId || "-") }}</div>
+                      <div class="mt-1"><UlidChip :value="selectedLessonOwnerChapter ? chapterId(selectedLessonOwnerChapter) : selectedChapterId" /></div>
                     </div>
                     <div class="rounded-lg p-4 ring-1 ring-slate-900/5">
                       <h3 class="text-[15px] font-semibold text-ink">{{ copy.readonlyFields }}</h3>
@@ -3502,7 +3647,7 @@ onMounted(() => {
                   </div>
                   <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                     <div class="break-words text-sm font-medium text-ink">{{ lessonTitle(pendingDeleteLesson) }}</div>
-                    <div class="tnum mt-1 break-all text-xs text-slate-400">{{ lessonId(pendingDeleteLesson) }}</div>
+                    <div class="mt-1"><UlidChip :value="lessonId(pendingDeleteLesson)" /></div>
                   </div>
                 </div>
                 <div class="ui-modal-foot">
@@ -3534,7 +3679,7 @@ onMounted(() => {
                   </div>
                   <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                     <div class="break-words text-sm font-medium text-ink">{{ pendingDetailDelete.title }}</div>
-                    <div v-if="pendingDetailDelete.id" class="tnum mt-1 break-all text-xs text-slate-400">{{ pendingDetailDelete.id }}</div>
+                    <div v-if="pendingDetailDelete.id" class="mt-1"><UlidChip :value="pendingDetailDelete.id" /></div>
                     <div v-if="pendingDetailDelete.version !== undefined" class="tnum mt-1 text-xs text-slate-400">{{ copy.readonlyCourseFieldLabels.version }}: {{ pendingDetailDelete.version }}</div>
                   </div>
                 </div>
@@ -3550,7 +3695,7 @@ onMounted(() => {
         </Transition>
       </Teleport>
 
-      <section class="ui-card overflow-hidden" :class="!selectedCourseId ? 'opacity-50' : ''">
+      <section v-show="editorTab === 'materials'" class="ui-card overflow-hidden" :class="!selectedCourseId ? 'opacity-50' : ''">
         <div class="border-b border-slate-100 px-4 py-4 md:px-5">
           <div class="min-w-0">
             <h2 class="text-[15px] font-semibold text-ink">{{ copy.materialsTitle }}</h2>
@@ -3613,15 +3758,16 @@ onMounted(() => {
                     <td class="ui-td">
                       <div class="flex items-center gap-2 overflow-hidden">
                         <span class="truncate font-medium text-ink">{{ item.title }}</span>
-                        <span v-if="isSupplementaryMaterialEmpty(item)" class="ui-badge shrink-0 border-red-200 bg-red-50 text-red-700">{{ (copy as any).missingConfig || '缺少内容' }}</span>
+                        <span v-if="isSupplementaryMaterialEmpty(item)" class="ui-badge shrink-0 border-red-200 bg-red-50 text-red-700">{{ (copy as any).missingConfig }}</span>
                       </div>
                       <div v-if="item.description" class="mt-0.5 max-w-2xl text-xs text-slate-400">{{ item.description }}</div>
                     </td>
                     <td class="ui-td">
-                      <a v-if="item.url" class="inline-flex max-w-xs items-center text-xs font-medium text-accent-700 transition-colors duration-150 hover:underline" :href="item.url" target="_blank" rel="noreferrer">
+                      <a v-if="item.url && item.url.startsWith('http')" class="inline-flex max-w-xs items-center gap-1 text-xs font-medium text-accent-700 transition-colors duration-150 hover:underline" :href="item.url" target="_blank" rel="noreferrer" @click.stop>
                         <span class="truncate">{{ item.url }}</span>
+                        <ExternalLink class="h-3.5 w-3.5 shrink-0 text-slate-400" />
                       </a>
-                      <span v-else class="text-slate-400">-</span>
+                      <UlidChip v-else :value="item.url" />
                     </td>
                     <td class="ui-td w-24 whitespace-nowrap text-right">
                       <button class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150" :class="canEditCourseContent ? 'text-accent-700 hover:bg-accent-50' : 'text-slate-600 hover:bg-slate-900/5 hover:text-slate-900'" type="button" @click.stop="editSupplementaryItem(item)">
@@ -3714,11 +3860,12 @@ onMounted(() => {
                       </div>
                     </div>
                     <div v-if="canEditCourseContent" class="ui-modal-foot">
+                      <button v-if="editingSupplementaryItemIndex >= 0" class="ui-btn ui-btn-danger mr-auto" type="button" @click="deleteSupplementaryItem">
+                        <Trash2 class="h-4 w-4" />
+                        {{ copy.deleteThisItem }}
+                      </button>
                       <button class="ui-btn ui-btn-secondary" type="button" @click="closeSupplementaryItemDialog">
                         {{ copy.cancel }}
-                      </button>
-                      <button class="ui-btn ui-btn-danger" :disabled="editingSupplementaryItemIndex < 0" type="button" @click="deleteSupplementaryItem">
-                        {{ copy.deleteThisItem }}
                       </button>
                       <button class="ui-btn ui-btn-primary" :disabled="!selectedCourseId || savingSupplementaryMaterial" type="submit">
                         {{ savingSupplementaryMaterial ? copy.saving : copy.saveThisMaterial }}
@@ -3805,14 +3952,14 @@ onMounted(() => {
                     </td>
                     <td class="ui-td text-slate-600">{{ materialTypeLabel(material.material_type) }}</td>
                     <td class="ui-td max-w-[520px]">
-                      <div class="tnum break-all text-xs text-slate-400">{{ material.file_object_key || "-" }}</div>
+                      <UlidChip :value="String(material.file_object_key || '')" />
                     </td>
                     <td class="ui-td tnum text-slate-600">{{ material.sort_order || 0 }}</td>
                     <td class="ui-td w-48 whitespace-nowrap text-right">
-                      <div class="inline-flex items-center justify-end gap-2">
-                        <button class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click="viewMaterial(material)">{{ copy.viewDetails }}</button>
+                      <div class="inline-flex items-center justify-end gap-1">
                         <button v-if="canEditCourseContent" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-accent-700 transition-colors duration-150 hover:bg-accent-50" type="button" @click="editMaterial(material)">{{ copy.edit }}</button>
-                        <button v-if="canEditCourseContent" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-red-600 transition-colors duration-150 hover:bg-red-50" type="button" @click="deleteMaterial(material)">{{ copy.delete }}</button>
+                        <button v-else class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click="viewMaterial(material)">{{ copy.viewDetails }}</button>
+                        <RowMenu :items="materialRowMenuItems" @select="(key) => onMaterialRowMenu(material, key)" />
                       </div>
                     </td>
                   </tr>
@@ -3944,7 +4091,7 @@ onMounted(() => {
         </Teleport>
       </section>
 
-      <section class="ui-card overflow-hidden" :class="!selectedCourseId ? 'opacity-50' : ''">
+      <section v-show="editorTab === 'quizzes'" class="ui-card overflow-hidden" :class="!selectedCourseId ? 'opacity-50' : ''">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 md:px-5">
           <div class="min-w-0">
             <h2 class="text-[15px] font-semibold text-ink">{{ copy.quizBankTitle }}</h2>
@@ -3998,9 +4145,9 @@ onMounted(() => {
             <div class="min-w-0">
               <div class="flex items-center gap-2 overflow-hidden">
                 <span class="truncate text-sm font-medium text-ink">{{ quizTitle(item.quiz) }}</span>
-                <span v-if="isQuizEmpty(item)" class="ui-badge shrink-0 border-red-200 bg-red-50 text-red-700">{{ (copy as any).missingConfig || '缺少内容' }}</span>
+                <span v-if="isQuizEmpty(item)" class="ui-badge shrink-0 border-red-200 bg-red-50 text-red-700">{{ (copy as any).missingConfig }}</span>
               </div>
-              <div class="tnum mt-0.5 truncate text-xs text-slate-400">ID: {{ quizId(item.quiz) || "-" }}</div>
+              <div class="mt-0.5"><UlidChip :value="quizId(item.quiz)" /></div>
             </div>
             <div class="text-sm text-slate-600">
               <span class="ui-label mr-2 lg:hidden">{{ copy.quizColumns.ownerType }}</span>{{ quizzableTypeLabel(item.ownerType) }}
@@ -4014,16 +4161,14 @@ onMounted(() => {
             <div class="tnum text-sm text-slate-600 lg:text-center">
               <span class="ui-label mr-2 lg:hidden">{{ copy.quizColumns.questions }}</span>{{ item.questionCount }}
             </div>
-            <div class="flex items-center justify-start gap-2 lg:justify-center">
-              <button class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click="openQuizDetail(item.quiz)">
-                {{ copy.viewDetails }}
-              </button>
+            <div class="flex items-center justify-start gap-1 lg:justify-center">
               <button v-if="canEditCourseContent" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-accent-700 transition-colors duration-150 hover:bg-accent-50" type="button" @click="editQuiz(item.quiz)">
                 {{ copy.editQuiz }}
               </button>
-              <button v-if="canEditCourseContent" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-red-600 transition-colors duration-150 hover:bg-red-50" type="button" @click="deleteQuiz(item.quiz)">
-                {{ copy.delete }}
+              <button v-else class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click="openQuizDetail(item.quiz)">
+                {{ copy.viewDetails }}
               </button>
+              <RowMenu :items="quizRowMenuItems" @select="(key) => onQuizRowMenu(item.quiz, key)" />
             </div>
           </div>
         </div>
@@ -4046,8 +4191,8 @@ onMounted(() => {
 
                 <div class="ui-modal-body space-y-5">
                   <div v-if="quizDialogMode !== 'create'" class="ui-tabs" role="tablist">
-                    <button class="ui-tab" :class="quizActiveTab === 'basic' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="quizActiveTab === 'basic'" @click="quizActiveTab = 'basic'">{{ (copy as any).basicInfo || '基本信息' }}</button>
-                    <button class="ui-tab" :class="quizActiveTab === 'prerequisites' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="quizActiveTab === 'prerequisites'" @click="quizActiveTab = 'prerequisites'">{{ (copy as any).prerequisites || '前置条件' }}</button>
+                    <button class="ui-tab" :class="quizActiveTab === 'basic' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="quizActiveTab === 'basic'" @click="quizActiveTab = 'basic'">{{ (copy as any).basicInfo }}</button>
+                    <button class="ui-tab" :class="quizActiveTab === 'prerequisites' ? 'ui-tab-active' : ''" type="button" role="tab" :aria-selected="quizActiveTab === 'prerequisites'" @click="quizActiveTab = 'prerequisites'">{{ (copy as any).prerequisites }}</button>
                   </div>
                   <div v-show="quizActiveTab === 'basic'" class="space-y-5">
                     <div class="grid gap-3 lg:grid-cols-3">
@@ -4116,10 +4261,10 @@ onMounted(() => {
                       <input v-model="quizForm.title" class="ui-input" :placeholder="copy.quizTitlePlaceholder" />
                     </label>
                     <label class="mt-3 grid gap-1.5">
-                      <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ (copy as any).quizType || '测验类型' }}</span>
+                      <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.quizFieldLabels.quiz_type }}</span>
                       <select v-model.number="quizForm.quiz_type" class="ui-input">
-                        <option :value="1">{{ (copy as any).quizTypeMustPass || '必过测验' }}</option>
-                        <option :value="2">{{ (copy as any).quizTypeSkippable || '可跳过/自助完成测验' }}</option>
+                        <option :value="1">{{ (copy as any).quizTypeMustPass }}</option>
+                        <option :value="2">{{ (copy as any).quizTypeSkippable }}</option>
                       </select>
                     </label>
                     <textarea v-model="quizForm.description" class="ui-textarea mt-3 min-h-20" :placeholder="copy.description" />
@@ -4171,7 +4316,7 @@ onMounted(() => {
                         >
                           <div class="min-w-0">
                             <div class="line-clamp-2 text-sm font-medium text-ink">{{ questionTitle(question) }}</div>
-                            <div class="tnum mt-0.5 break-all text-xs text-slate-400">ID: {{ questionId(question) || "-" }}</div>
+                            <div class="mt-0.5"><UlidChip :value="questionId(question)" /></div>
                           </div>
                           <div class="text-sm text-slate-600">
                             <span class="ui-label mr-2 lg:hidden">{{ copy.questionTypePoints }}</span>{{ copy.questionMeta(questionTypeLabel(question.question_type), question.points || 0) }}
@@ -4179,15 +4324,15 @@ onMounted(() => {
                           <div class="tnum text-sm text-slate-600 lg:text-center">
                             <span class="ui-label mr-2 lg:hidden">{{ copy.sort }}</span>{{ question.sort_order || 0 }}
                           </div>
-                          <div class="flex flex-wrap items-center justify-start gap-2 lg:justify-end">
-                            <button class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click="viewQuestion(question)">
+                          <div class="flex flex-wrap items-center justify-start gap-1 lg:justify-end">
+                            <template v-if="canEditCourseContent && quizDialogMode !== 'detail'">
+                              <button class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-accent-700 transition-colors duration-150 hover:bg-accent-50" type="button" @click="editQuestion(question)">
+                                {{ copy.edit }}
+                              </button>
+                              <RowMenu :items="questionRowMenuItems" @select="(key) => onQuestionRowMenu(question, key)" />
+                            </template>
+                            <button v-else class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900" type="button" @click="viewQuestion(question)">
                               {{ copy.viewDetails }}
-                            </button>
-                            <button v-if="canEditCourseContent && quizDialogMode !== 'detail'" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-accent-700 transition-colors duration-150 hover:bg-accent-50" type="button" @click="editQuestion(question)">
-                              {{ copy.edit }}
-                            </button>
-                            <button v-if="canEditCourseContent && quizDialogMode !== 'detail'" class="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-red-600 transition-colors duration-150 hover:bg-red-50" type="button" @click="deleteQuestion(question)">
-                              {{ copy.delete }}
                             </button>
                           </div>
                         </div>
@@ -4234,7 +4379,7 @@ onMounted(() => {
                       <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                         <div class="text-xs font-medium text-accent-700">{{ copy.ownerQuiz }}</div>
                         <div class="mt-1 text-sm font-semibold text-ink">{{ selectedQuizId ? quizTitle(selectedQuiz) : copy.unselectedQuiz }}</div>
-                        <div class="tnum mt-1 break-all text-xs text-slate-400">ID: {{ selectedQuizId || "-" }}</div>
+                        <div class="mt-1"><UlidChip :value="selectedQuizId" /></div>
                       </div>
                       <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                         <div class="text-xs font-medium text-slate-500">{{ copy.questionTypePoints }}</div>
@@ -4248,8 +4393,8 @@ onMounted(() => {
                         <textarea v-model="questionForm.question_text" class="ui-textarea min-h-24" :placeholder="copy.questionTextPlaceholder" />
                       </label>
                       <label class="mt-3 grid gap-1.5">
-                        <span class="ui-label">{{ copy.explanationLabel || '解答说明' }}</span>
-                        <textarea v-model="questionForm.explanation" class="ui-textarea min-h-24" :placeholder="copy.explanationPlaceholder || '输入解答说明（最多 1024 字符）...'" maxlength="1024" />
+                        <span class="ui-label">{{ copy.explanationLabel }}</span>
+                        <textarea v-model="questionForm.explanation" class="ui-textarea min-h-24" :placeholder="copy.explanationPlaceholder" maxlength="1024" />
                       </label>
                       <div class="mt-3 grid gap-3 sm:grid-cols-3">
                         <select v-model="questionForm.question_type" class="ui-input" :title="copy.questionTypePoints">
@@ -4311,7 +4456,9 @@ onMounted(() => {
                             {{ option.is_correct ? copy.correctAnswer : copy.normalOption }} - {{ copy.sortMeta(option.sort_order || 0) }}
                           </div>
                         </div>
-                        <button v-if="canEditCourseContent && quizDialogMode !== 'detail' && questionDialogMode !== 'detail'" class="inline-flex h-7 items-center justify-center rounded-md px-2 text-xs font-medium text-red-600 transition-colors duration-150 hover:bg-red-50" type="button" @click="deleteOption(option)">{{ copy.delete }}</button>
+                        <button v-if="canEditCourseContent && quizDialogMode !== 'detail' && questionDialogMode !== 'detail'" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-red-50 hover:text-red-600" type="button" :aria-label="copy.delete" :title="copy.delete" @click="deleteOption(option)">
+                          <Trash2 class="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
                     <form v-if="canEditCourseContent && quizDialogMode !== 'detail' && questionDialogMode !== 'detail'" id="lms-option-form" class="border-t border-slate-100 p-4" @submit.prevent="saveOption">
@@ -4360,7 +4507,27 @@ onMounted(() => {
         </Transition>
       </Teleport>
       </template>
+
+      <div class="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-slate-200/70 bg-white/90 px-4 backdrop-blur md:-mx-6 md:px-6">
+        <div class="flex items-center gap-2 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <button class="ui-btn ui-btn-primary" type="button" :disabled="savingCourse" @click="saveCourse">
+            <Loader2 v-if="savingCourse" class="h-4 w-4 animate-spin" />
+            <Save v-else class="h-4 w-4" />
+            {{ savingCourse ? copy.saving : copy.saveCourse }}
+          </button>
+          <button v-if="canPublishSelectedCourse" class="ui-btn ui-btn-secondary" type="button" :disabled="!selectedCourseId || publishing || savingCourse" @click="publishCourse">
+            <Loader2 v-if="publishing" class="h-4 w-4 animate-spin" />
+            {{ publishing ? copy.publishing : copy.publishCourse }}
+          </button>
+          <span v-if="courseFormDirty" class="hidden text-xs text-amber-600 sm:inline">{{ t.common.unsaved }}</span>
+          <button v-if="canDeleteSelectedCourse" class="ui-btn ui-btn-danger ml-auto" type="button" :disabled="!selectedCourseId || deletingCourse" @click="deleteCourse">
+            <Trash2 class="h-4 w-4" />
+            {{ copy.deleteCourse }}
+          </button>
+        </div>
+      </div>
     </div>
+    </Transition>
 
     <Teleport to="body">
       <Transition name="fade">

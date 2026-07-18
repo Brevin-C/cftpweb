@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Inbox, Loader2, RefreshCw, X } from "lucide-vue-next"
+import { ChevronRight, ExternalLink, Inbox, Loader2, RefreshCw, X } from "lucide-vue-next"
 import { computed, onMounted, ref } from "vue"
 import { toast } from "vue-sonner"
+import JsonPreview from "@/components/JsonPreview.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
@@ -21,6 +23,7 @@ const prevCursor = ref("")
 const lastPage = ref(1)
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.invoices)
+const common = computed(() => t.value.common)
 const summaryFieldKeys = new Set(["order_id", "order_ulid", "status"])
 
 const canPrev = computed(() => page.value > 1)
@@ -36,12 +39,14 @@ const selectedFields = computed(() =>
     })),
 )
 
+const ULID_TEXT_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/i
+
 function invoiceId(invoice: JsonRecord | null | undefined) {
   return String(pickFirst(invoice || {}, ["id", "invoice_id", "invoice_ulid"]) || "")
 }
 
 function orderId(invoice: JsonRecord | null | undefined) {
-  return String(pickFirst(invoice || {}, ["order_id", "order_ulid"]) || "-")
+  return String(pickFirst(invoice || {}, ["order_id", "order_ulid"]) || "")
 }
 
 function amountText(invoice: JsonRecord | null | undefined) {
@@ -64,6 +69,14 @@ function invoiceStatusLabel(value: unknown) {
 
 function isStructuredValue(value: unknown) {
   return Array.isArray(value) || (!!value && typeof value === "object")
+}
+
+function isUlidText(value: unknown): value is string {
+  return typeof value === "string" && ULID_TEXT_RE.test(value.trim())
+}
+
+function isLinkValue(value: unknown): value is string {
+  return typeof value === "string" && /^https?:\/\//i.test(value.trim())
 }
 
 function jsonText(value: unknown) {
@@ -90,22 +103,12 @@ async function load(targetPage = page.value) {
     const params = new URLSearchParams({ page_size: String(pageSize) })
 
     let cursor = ""
-
     if (targetPage > lastPage.value) {
-
       cursor = nextCursor.value
-
     } else if (targetPage < lastPage.value) {
-
       cursor = prevCursor.value
-
-
     }
-
-
-
     if (cursor) params.set("cursor", cursor)
-
 
     const data = await apiClient<JsonRecord>(`/api/mall/invoices?${params}`)
     const list = Array.isArray(data.invoices) ? data.invoices : []
@@ -115,7 +118,7 @@ async function load(targetPage = page.value) {
     const isBackward = page.value < lastPage.value
     hasMore.value = isBackward ? true : Boolean(data.has_more)
     lastPage.value = page.value
-nextCursor.value = String(data.next_cursor || "")
+    nextCursor.value = String(data.next_cursor || "")
     prevCursor.value = String(data?.prev_cursor || "")
 
     lastPage.value = targetPage
@@ -195,8 +198,11 @@ onMounted(() => load(1))
             >
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
-                  <div class="tnum break-all text-sm font-medium text-ink">{{ invoiceId(invoice) || "-" }}</div>
-                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.orderPrefix }}{{ orderId(invoice) }}</div>
+                  <div><UlidChip :value="invoiceId(invoice)" /></div>
+                  <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+                    <span>{{ copy.orderPrefix }}</span>
+                    <UlidChip :value="orderId(invoice)" />
+                  </div>
                 </div>
                 <span class="ui-badge shrink-0" :class="badgeClass(normalizedInvoiceStatus(invoice.status))">{{ invoiceStatusLabel(invoice.status) }}</span>
               </div>
@@ -259,18 +265,19 @@ onMounted(() => load(1))
                   @keydown.space.prevent="openInvoice(invoice)"
                 >
                   <td class="ui-td">
-                    <div class="tnum break-all font-medium text-ink">{{ invoiceId(invoice) || "-" }}</div>
-                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ copy.orderPrefix }}{{ orderId(invoice) }}</div>
+                    <div><UlidChip :value="invoiceId(invoice)" /></div>
+                    <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+                      <span>{{ copy.orderPrefix }}</span>
+                      <UlidChip :value="orderId(invoice)" />
+                    </div>
                   </td>
                   <td class="ui-td tnum whitespace-nowrap text-right font-medium text-ink">{{ amountText(invoice) }}</td>
                   <td class="ui-td whitespace-nowrap">
                     <span class="ui-badge" :class="badgeClass(normalizedInvoiceStatus(invoice.status))">{{ invoiceStatusLabel(invoice.status) }}</span>
                   </td>
                   <td class="ui-td tnum whitespace-nowrap text-slate-600">{{ formatDate(String(invoice.created_at || "")) }}</td>
-                  <td class="ui-td whitespace-nowrap text-right">
-                    <button class="ui-btn ui-btn-ghost" type="button" @click.stop="openInvoice(invoice)">
-                      {{ copy.viewDetails }}
-                    </button>
+                  <td class="ui-td whitespace-nowrap text-right" :title="copy.viewDetails">
+                    <ChevronRight class="inline h-4 w-4 text-slate-300" aria-hidden="true" />
                   </td>
                 </tr>
               </template>
@@ -298,7 +305,7 @@ onMounted(() => load(1))
               <div class="ui-modal-head">
                 <div class="min-w-0">
                   <h3 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h3>
-                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ invoiceId(selected) || "-" }}</p>
+                  <div class="mt-1"><UlidChip :value="invoiceId(selected)" /></div>
                 </div>
                 <button
                   class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
@@ -313,7 +320,7 @@ onMounted(() => load(1))
                 <div class="grid gap-3 md:grid-cols-3">
                   <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                     <div class="ui-label">{{ copy.labels.order }}</div>
-                    <div class="tnum mt-1.5 break-all text-sm text-slate-700">{{ orderId(selected) }}</div>
+                    <div class="mt-1.5"><UlidChip :value="orderId(selected)" /></div>
                   </div>
                   <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                     <div class="ui-label">{{ copy.labels.amount }}</div>
@@ -330,18 +337,40 @@ onMounted(() => load(1))
                   <div
                     v-for="field in selectedFields"
                     :key="field.key"
-                    class="grid content-start gap-1.5"
+                    class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5"
                     :class="isStructuredValue(field.value) ? 'md:col-span-2' : ''"
                   >
-                    <span class="ui-label">{{ field.label }}</span>
+                    <div class="ui-label break-all">{{ field.label }}</div>
                     <pre
                       v-if="isStructuredValue(field.value)"
-                      class="dark-scroll max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-sidebar px-4 py-3 font-mono text-xs leading-5 text-slate-300"
+                      class="dark-scroll mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-sidebar px-3 py-2.5 font-mono text-xs leading-5 text-slate-300"
                     >{{ jsonText(field.value) }}</pre>
-                    <div v-else class="tnum break-words rounded-lg bg-slate-50 px-3 py-2.5 text-sm leading-5 text-slate-700 ring-1 ring-slate-900/5">
+                    <div v-else-if="isUlidText(field.value)" class="mt-1.5"><UlidChip :value="field.value" /></div>
+                    <a
+                      v-else-if="isLinkValue(field.value)"
+                      class="mt-1.5 inline-flex max-w-full items-center gap-1 text-sm text-slate-700 underline decoration-dashed decoration-slate-300 underline-offset-4 transition-colors duration-150 hover:text-accent-700 hover:decoration-accent-400"
+                      :href="field.value"
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      @click.stop
+                    >
+                      {{ common.openLink }}
+                      <ExternalLink class="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    </a>
+                    <div v-else class="tnum mt-1.5 break-words text-sm text-slate-700">
                       {{ detailFieldText(field.displayValue) }}
                     </div>
                   </div>
+                </div>
+                <div class="mt-4">
+                  <JsonPreview
+                    :title="copy.rawJson"
+                    :value="selected"
+                    :copy-label="copy.copyJson"
+                    :copied-label="copy.copiedJson"
+                    :copied-message="copy.toasts.jsonCopied"
+                    :copy-error-message="copy.toasts.jsonCopyFailed"
+                  />
                 </div>
               </div>
             </div>

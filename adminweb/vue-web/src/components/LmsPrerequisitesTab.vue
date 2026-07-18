@@ -34,7 +34,7 @@ const availableEntities = computed(() => {
       entities.push({
         id: chapterIdStr,
         type: 3, // CHAPTER
-        title: `[${props.copy.chapter || '章节'}] ${chapter.title}`,
+        title: `[${props.copy.fallbacks.chapter}] ${chapter.title}`,
         result: 1 // COMPLETED
       })
     }
@@ -47,7 +47,7 @@ const availableEntities = computed(() => {
         entities.push({
           id: lessonIdStr,
           type: 1, // LESSON
-          title: `[${props.copy.lesson || '课时'}] ${lesson.title}`,
+          title: `[${props.copy.fallbacks.lesson}] ${lesson.title}`,
           result: 1 // COMPLETED
         })
       }
@@ -60,7 +60,7 @@ const availableEntities = computed(() => {
           entities.push({
             id: quizIdStr,
             type: 2, // QUIZ
-            title: `[${props.copy.quiz || '测验'}] ${quiz.title}`,
+            title: `[${props.copy.fallbacks.quiz}] ${quiz.title}`,
             result: 2 // PASSED
           })
         }
@@ -75,7 +75,7 @@ const availableEntities = computed(() => {
         entities.push({
           id: quizIdStr,
           type: 2, // QUIZ
-          title: `[${props.copy.quiz || '测验'}] ${quiz.title}`,
+          title: `[${props.copy.fallbacks.quiz}] ${quiz.title}`,
           result: 2 // PASSED
         })
       }
@@ -90,7 +90,7 @@ const availableEntities = computed(() => {
       entities.push({
         id: quizIdStr,
         type: 2, // QUIZ
-        title: `[${props.copy.quiz || '测验'}] ${quiz.title}`,
+        title: `[${props.copy.fallbacks.quiz}] ${quiz.title}`,
         result: 2 // PASSED
       })
     }
@@ -193,8 +193,8 @@ onMounted(() => {
 <template>
   <div class="space-y-5 rounded-lg p-4 ring-1 ring-slate-900/5 md:p-5">
     <div>
-      <h3 class="text-[15px] font-semibold text-ink">{{ copy.prerequisites || '前置条件' }}</h3>
-      <p class="mt-0.5 text-xs text-slate-400">{{ copy.prerequisitesDesc || '添加必须完成的课时或测验' }}</p>
+      <h3 class="text-[15px] font-semibold text-ink">{{ copy.prerequisites }}</h3>
+      <p class="mt-0.5 text-xs text-slate-400">{{ copy.prerequisitesDesc }}</p>
     </div>
 
     <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-center text-sm text-slate-400">
@@ -203,14 +203,14 @@ onMounted(() => {
     <div v-else>
       <div v-if="prerequisites.length === 0" class="ui-empty">
         <div class="ui-empty-icon"><GitBranch class="h-5 w-5" /></div>
-        <p class="text-sm font-medium text-slate-600">{{ copy.noPrerequisites || '尚未添加前置条件' }}</p>
+        <p class="text-sm font-medium text-slate-600">{{ copy.noPrerequisites }}</p>
       </div>
       <div v-else class="space-y-3">
         <div v-for="item in prerequisites" :key="String(item.prerequisite_id || item.prerequisite_ulid)" class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-900/5">
           <div class="min-w-0">
             <div class="text-sm font-medium text-ink">{{ entityName(String(item.required_entity_id || item.required_entity_ulid)) }}</div>
             <div class="mt-0.5 text-xs text-slate-400">
-              {{ item.required_result === 2 || item.required_result === 'PREREQUISITE_RESULT_PASSED' ? (copy.mustPass || '必须通过') : (copy.mustComplete || '必须完成') }}
+              {{ item.required_result === 2 || item.required_result === 'PREREQUISITE_RESULT_PASSED' ? copy.mustPass : copy.mustComplete }}
             </div>
           </div>
           <button class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors duration-150 hover:bg-red-50 hover:text-red-600" :aria-label="copy.delete" @click="deletePrerequisite(item)">
@@ -222,25 +222,25 @@ onMounted(() => {
 
     <form class="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-5" @submit.prevent="addPrerequisite">
       <label class="grid min-w-[200px] flex-1 gap-1.5">
-        <span class="ui-label">{{ copy.requireEntity || '要求完成项' }}</span>
+        <span class="ui-label">{{ copy.requireEntity }}</span>
         <select v-model="formRequiredEntity" class="ui-input" required>
-          <option value="" disabled>{{ copy.selectRequireEntity || '请选择一个课时/章节/测验' }}</option>
+          <option value="" disabled>{{ copy.selectRequireEntity }}</option>
           <option v-for="entity in availableEntities" :key="entity.id" :value="entity.id">
             {{ entity.title }}
           </option>
         </select>
       </label>
       <label v-if="selectedEntityType === 2" class="grid w-[140px] gap-1.5">
-        <span class="ui-label">{{ copy.requireStandard || '要求标准' }}</span>
+        <span class="ui-label">{{ copy.requireStandard }}</span>
         <select v-model="formRequiredResult" class="ui-input" required>
-          <option :value="2">{{ copy.mustPass || '必须通过' }}</option>
-          <option :value="1">{{ copy.mustComplete || '必须完成' }}</option>
+          <option :value="2">{{ copy.mustPass }}</option>
+          <option :value="1">{{ copy.mustComplete }}</option>
         </select>
       </label>
       <button class="ui-btn ui-btn-primary" type="submit" :disabled="!formRequiredEntity || adding">
         <Loader2 v-if="adding" class="h-4 w-4 animate-spin" />
         <Plus v-else class="h-4 w-4" />
-        {{ copy.add || '添加' }}
+        {{ copy.add }}
       </button>
     </form>
   </div>

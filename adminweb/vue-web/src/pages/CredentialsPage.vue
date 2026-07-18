@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Loader2, Plus, RefreshCw, ShieldCheck, Trash2, X } from "lucide-vue-next"
+import { ChevronRight, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, X } from "lucide-vue-next"
 import { computed, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { type JsonRecord } from "@/lib/display"
@@ -31,6 +32,7 @@ const acquisitionMethod = ref("")
 const constraints = ref<FileConstraint[]>([])
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.credentials)
+const common = computed(() => t.value.common)
 
 const fileTypes = computed(() => [
   { value: 0, label: copy.value.fileTypes.any },
@@ -46,6 +48,25 @@ const categoryOptions = computed(() => [
   { value: "Academic", label: copy.value.categoryOptions.academic },
 ])
 const categoryValues = computed(() => new Set(categoryOptions.value.map((option) => option.value)))
+
+// P7：分类筛选 chips 化。列表接口一次性返回全量，纯前端 computed 过滤；
+// 再点一次已激活的 chip 取消筛选（回到全部）。
+const categoryFilter = ref("")
+const categoryChips = computed(() =>
+  categoryOptions.value.map((option) => ({
+    ...option,
+    count: definitions.value.filter((definition) => categoryLabel(definition.category) === option.label).length,
+  })),
+)
+const visibleDefinitions = computed(() => {
+  const active = categoryOptions.value.find((option) => option.value === categoryFilter.value)
+  if (!active) return definitions.value
+  return definitions.value.filter((definition) => categoryLabel(definition.category) === active.label)
+})
+
+function toggleCategoryChip(value: string) {
+  categoryFilter.value = categoryFilter.value === value ? "" : value
+}
 
 function definitionUlid(definition: JsonRecord | null | undefined) {
   return String(pickFirst(definition || {}, ["cred_def_ulid", "cred_def_id", "qual_ulid"]) || "")
@@ -228,6 +249,24 @@ onMounted(load)
             </div>
             <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.total(definitions.length) }}</span>
           </div>
+          <!-- P7：分类 chips（前端过滤；再点一次取消筛选） -->
+          <div v-if="definitions.length" class="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              v-for="chip in categoryChips"
+              :key="chip.value"
+              type="button"
+              :aria-pressed="categoryFilter === chip.value"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+              :class="categoryFilter === chip.value
+                ? 'bg-accent-600 text-white shadow-sm'
+                : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+              :disabled="loading"
+              @click="toggleCategoryChip(chip.value)"
+            >
+              {{ chip.label }}
+              <span class="tnum rounded-full px-1.5 text-[11px]" :class="categoryFilter === chip.value ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'">{{ chip.count }}</span>
+            </button>
+          </div>
         </div>
 
         <div v-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
@@ -240,12 +279,18 @@ onMounted(load)
           </div>
           <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
         </div>
+        <div v-else-if="!visibleDefinitions.length" class="ui-empty">
+          <div class="ui-empty-icon">
+            <ShieldCheck class="h-5 w-5" />
+          </div>
+          <p class="text-sm font-medium text-slate-600">{{ common.noResults }}</p>
+        </div>
         <template v-else>
           <!-- 移动端卡片列表 -->
           <div class="md:hidden">
             <div class="divide-y divide-slate-100">
               <article
-                v-for="definition in definitions"
+                v-for="definition in visibleDefinitions"
                 :key="`m-${definitionUlid(definition)}`"
                 class="cursor-pointer px-4 py-4 transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/60"
                 :class="mode === 'detail' && definitionUlid(selected) === definitionUlid(definition) ? 'bg-accent-50/60' : ''"
@@ -258,13 +303,14 @@ onMounted(load)
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <div class="break-words text-sm font-medium text-ink">{{ definitionName(definition) }}</div>
-                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">ID: {{ definitionUlid(definition) || "-" }}</div>
+                    <div class="mt-1"><UlidChip :value="definitionUlid(definition)" /></div>
                   </div>
                   <span class="ui-badge shrink-0 border-slate-200 bg-slate-50 text-slate-600">{{ categoryLabel(definition.category) }}</span>
                 </div>
-                <button class="ui-btn ui-btn-secondary mt-3 w-full" type="button" @click.stop="selectDefinition(definition)">
+                <div class="mt-2 flex items-center justify-end gap-1 text-[13px] font-medium text-accent-700">
                   {{ copy.viewDetails }}
-                </button>
+                  <ChevronRight class="h-3.5 w-3.5" />
+                </div>
               </article>
             </div>
           </div>
@@ -281,7 +327,7 @@ onMounted(load)
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr
-                  v-for="definition in definitions"
+                  v-for="definition in visibleDefinitions"
                   :key="definitionUlid(definition)"
                   class="cursor-pointer transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/60"
                   :class="mode === 'detail' && definitionUlid(selected) === definitionUlid(definition) ? 'bg-accent-50/60' : ''"
@@ -293,15 +339,16 @@ onMounted(load)
                 >
                   <td class="ui-td">
                     <div class="font-medium text-ink">{{ definitionName(definition) }}</div>
-                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">ID: {{ definitionUlid(definition) || "-" }}</div>
+                    <div class="mt-1"><UlidChip :value="definitionUlid(definition)" /></div>
                   </td>
                   <td class="ui-td w-44 whitespace-nowrap">
                     <span class="ui-badge border-slate-200 bg-slate-50 text-slate-600">{{ categoryLabel(definition.category) }}</span>
                   </td>
                   <td class="ui-td w-28 whitespace-nowrap text-right">
-                    <button class="ui-btn ui-btn-ghost h-8 px-2.5" type="button" @click.stop="selectDefinition(definition)">
+                    <span class="inline-flex items-center gap-1 text-sm font-medium text-accent-700">
                       {{ copy.viewDetails }}
-                    </button>
+                      <ChevronRight class="h-3.5 w-3.5" />
+                    </span>
                   </td>
                 </tr>
               </tbody>
@@ -320,9 +367,9 @@ onMounted(load)
               <div class="ui-modal-head">
                 <div class="min-w-0">
                   <h3 class="break-words text-[15px] font-semibold text-ink">{{ mode === "create" ? copy.createTitle : selected ? definitionName(selected) : copy.detailTitle }}</h3>
-                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">
-                    {{ mode === "create" ? copy.createHint : definitionUlid(selected) || copy.selectCredential }}
-                  </p>
+                  <p v-if="mode === 'create'" class="mt-0.5 break-all text-xs text-slate-400">{{ copy.createHint }}</p>
+                  <div v-else-if="definitionUlid(selected)" class="mt-1"><UlidChip :value="definitionUlid(selected)" /></div>
+                  <p v-else class="mt-0.5 text-xs text-slate-400">{{ copy.selectCredential }}</p>
                 </div>
                 <div class="flex shrink-0 items-center gap-2">
                   <Loader2 v-if="detailLoading" class="h-4 w-4 animate-spin text-accent-500" />

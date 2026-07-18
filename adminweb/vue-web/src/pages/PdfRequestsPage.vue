@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { FileBadge, Loader2, RefreshCw, X } from "lucide-vue-next"
+import { ChevronRight, FileBadge, Loader2, RefreshCw, X } from "lucide-vue-next"
 import { computed, onMounted, ref } from "vue"
 import { toast } from "vue-sonner"
+import JsonPreview from "@/components/JsonPreview.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, getDisplayTitle, humanizeKey, isPrimitive, type JsonRecord } from "@/lib/display"
@@ -22,7 +24,25 @@ const prevCursor = ref("")
 const lastPage = ref(1)
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.pdfRequests)
+const common = computed(() => t.value.common)
 
+// P7：状态筛选 chips 化。列表接口无状态参数，纯前端 computed 过滤当前页数据；
+// 再点一次已激活的 chip 取消筛选（回到全部）。
+const statusFilter = ref<number | null>(null)
+const statusChips = computed(() =>
+  [1, 2, 3, 4].map((value) => ({
+    value,
+    label: statusLabel(value),
+    count: requests.value.filter((request) => Number(request.status) === value).length,
+  })),
+)
+const visibleRequests = computed(() =>
+  statusFilter.value === null ? requests.value : requests.value.filter((request) => Number(request.status) === statusFilter.value),
+)
+
+function toggleStatusChip(value: number) {
+  statusFilter.value = statusFilter.value === value ? null : value
+}
 
 const detailFields = computed(() => {
   if (!selected.value) return []
@@ -32,6 +52,8 @@ const detailFields = computed(() => {
       key,
       label: fieldLabel(key),
       value: formatFieldValue(key, value),
+      // ID / Object Key / Hash 类字段 UlidChip 化（可复制、悬浮看全值）
+      ulid: (/(_ulid|_id|_key|_hash)$/.test(key) || key === "id") && value !== null && value !== undefined && value !== "",
     }))
 })
 
@@ -177,6 +199,24 @@ onMounted(() => load(1))
             </div>
             <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
           </div>
+          <!-- P7：状态 chips（前端过滤当前页；再点一次取消筛选） -->
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              v-for="chip in statusChips"
+              :key="chip.value"
+              type="button"
+              :aria-pressed="statusFilter === chip.value"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+              :class="statusFilter === chip.value
+                ? 'bg-accent-600 text-white shadow-sm'
+                : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+              :disabled="loading"
+              @click="toggleStatusChip(chip.value)"
+            >
+              {{ chip.label }}
+              <span class="tnum rounded-full px-1.5 text-[11px]" :class="statusFilter === chip.value ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'">{{ chip.count }}</span>
+            </button>
+          </div>
         </div>
 
         <!-- 移动端卡片列表 -->
@@ -191,17 +231,28 @@ onMounted(() => load(1))
             </div>
             <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
           </div>
+          <div v-else-if="!visibleRequests.length" class="ui-empty">
+            <div class="ui-empty-icon">
+              <FileBadge class="h-5 w-5" />
+            </div>
+            <p class="text-sm font-medium text-slate-600">{{ common.noResults }}</p>
+          </div>
           <div v-else class="divide-y divide-slate-100">
             <article
-              v-for="request in requests"
+              v-for="request in visibleRequests"
               :key="requestUlid(request)"
-              class="px-4 py-4 transition-colors duration-150"
+              class="cursor-pointer px-4 py-4 transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/60"
               :class="detailOpen && requestUlid(selected || {}) === requestUlid(request) ? 'bg-accent-50/60' : ''"
+              role="button"
+              tabindex="0"
+              @click="openRequest(request)"
+              @keydown.enter.prevent="openRequest(request)"
+              @keydown.space.prevent="openRequest(request)"
             >
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="break-words text-sm font-medium text-ink">{{ getDisplayTitle(request) }}</div>
-                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ requestUlid(request) || "-" }}</div>
+                  <div class="mt-1"><UlidChip :value="requestUlid(request)" /></div>
                 </div>
                 <span class="ui-badge shrink-0" :class="statusBadgeClass(request.status)">{{ statusLabel(request.status) }}</span>
               </div>
@@ -211,7 +262,10 @@ onMounted(() => load(1))
                   <span class="tnum break-all text-right text-slate-700">{{ formatDate(request.created_at) || copy.noCreatedAt }}</span>
                 </div>
               </div>
-              <button class="ui-btn ui-btn-secondary mt-3 w-full" type="button" @click.stop="openRequest(request)">{{ copy.viewDetails }}</button>
+              <div class="mt-2 flex items-center justify-end gap-1 text-[13px] font-medium text-accent-700">
+                {{ copy.viewDetails }}
+                <ChevronRight class="h-3.5 w-3.5" />
+              </div>
             </article>
           </div>
         </div>
@@ -244,29 +298,41 @@ onMounted(() => load(1))
                   </div>
                 </td>
               </tr>
+              <tr v-else-if="!visibleRequests.length">
+                <td colspan="4">
+                  <div class="ui-empty">
+                    <div class="ui-empty-icon">
+                      <FileBadge class="h-5 w-5" />
+                    </div>
+                    <p class="text-sm font-medium text-slate-600">{{ common.noResults }}</p>
+                  </div>
+                </td>
+              </tr>
               <template v-else>
                 <tr
-                  v-for="request in requests"
+                  v-for="request in visibleRequests"
                   :key="requestUlid(request)"
-                  class="transition-colors duration-150 hover:bg-slate-50"
+                  class="cursor-pointer transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/60"
                   :class="detailOpen && requestUlid(selected || {}) === requestUlid(request) ? 'bg-accent-50/60' : ''"
+                  role="button"
+                  tabindex="0"
+                  @click="openRequest(request)"
+                  @keydown.enter.prevent="openRequest(request)"
+                  @keydown.space.prevent="openRequest(request)"
                 >
                   <td class="ui-td">
                     <div class="break-words font-medium text-ink">{{ getDisplayTitle(request) }}</div>
-                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">{{ requestUlid(request) || "-" }}</div>
+                    <div class="mt-1"><UlidChip :value="requestUlid(request)" /></div>
                   </td>
                   <td class="ui-td w-32 whitespace-nowrap">
                     <span class="ui-badge" :class="statusBadgeClass(request.status)">{{ statusLabel(request.status) }}</span>
                   </td>
                   <td class="ui-td tnum w-44 whitespace-nowrap text-right text-slate-600">{{ formatDate(request.created_at) || copy.noCreatedAt }}</td>
                   <td class="ui-td w-28 whitespace-nowrap text-right">
-                    <button
-                      class="text-sm font-medium text-accent-700 transition-colors duration-150 hover:text-accent-600 hover:underline"
-                      type="button"
-                      @click.stop="openRequest(request)"
-                    >
+                    <span class="inline-flex items-center gap-1 text-sm font-medium text-accent-700">
                       {{ copy.viewDetails }}
-                    </button>
+                      <ChevronRight class="h-3.5 w-3.5" />
+                    </span>
                   </td>
                 </tr>
               </template>
@@ -302,7 +368,7 @@ onMounted(() => load(1))
                   </span>
                   <div class="min-w-0">
                     <h3 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h3>
-                    <p class="tnum mt-0.5 truncate text-xs text-slate-400">{{ requestUlid(selected) || "-" }}</p>
+                    <div class="mt-1"><UlidChip :value="requestUlid(selected)" /></div>
                   </div>
                 </div>
                 <button
@@ -321,7 +387,7 @@ onMounted(() => load(1))
                     <FileBadge class="h-4 w-4" />
                     {{ copy.currentRequest }}
                   </div>
-                  <div class="tnum mt-1.5 break-all text-[15px] font-semibold text-ink">{{ requestUlid(selected) || "-" }}</div>
+                  <div class="mt-1.5"><UlidChip :value="requestUlid(selected)" :truncate="false" /></div>
                   <span class="ui-badge mt-2.5" :class="statusBadgeClass(selected.status)">
                     {{ statusLabel(selected.status) }}
                   </span>
@@ -330,9 +396,21 @@ onMounted(() => load(1))
                 <div class="grid gap-3 md:grid-cols-2">
                   <div v-for="field in detailFields" :key="field.key" class="rounded-lg bg-slate-50 p-3.5 ring-1 ring-slate-900/5">
                     <span class="ui-label">{{ field.label }}</span>
-                    <div class="tnum mt-1 break-words text-sm text-slate-700">{{ field.value }}</div>
+                    <div v-if="field.ulid" class="mt-1"><UlidChip :value="field.value === '-' ? '' : field.value" :truncate="false" /></div>
+                    <div v-else class="tnum mt-1 break-words text-sm text-slate-700">{{ field.value }}</div>
                   </div>
                 </div>
+
+                <!-- 完整原始字段（含 template_params 等对象值）折叠展示 -->
+                <JsonPreview
+                  :title="copy.rawFields"
+                  :value="selected"
+                  :copy-label="copy.copyJson"
+                  :copied-label="copy.copiedJson"
+                  :copied-message="copy.toasts.jsonCopied"
+                  :copy-error-message="copy.toasts.jsonCopyFailed"
+                  max-height="360px"
+                />
               </div>
             </section>
           </Transition>

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { FileWarning, Loader2, RefreshCw, Search, ShieldCheck, ShieldOff, UserX, X } from "lucide-vue-next"
-import { computed, onMounted, ref } from "vue"
+import { Circle, CircleCheck, FileWarning, Loader2, RefreshCw, Search, ShieldCheck, ShieldOff, TriangleAlert, UserX, X } from "lucide-vue-next"
+import { computed, onMounted, ref, watch } from "vue"
 import { toast } from "vue-sonner"
+import CandidatePicker from "@/components/CandidatePicker.vue"
 import JsonPreview from "@/components/JsonPreview.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
-import { type JsonRecord } from "@/lib/display"
+import { formatDate, type JsonRecord } from "@/lib/display"
 import { useAdminLanguage } from "@/lib/language"
 import { badgeClass, pickFirst } from "@/lib/status"
 
@@ -20,16 +22,16 @@ const definitionsLoading = ref(false)
 const loading = ref(false)
 const activeAction = ref<PermissionAction | null>(null)
 const detailOpen = ref(false)
-const { t, isZh } = useAdminLanguage()
+const { t } = useAdminLanguage()
 const copy = computed(() => t.value.permissions)
+const common = computed(() => t.value.common)
 
 const credDefUlid = computed(() => definitionUlid(selectedDefinition.value))
 const canCheck = computed(() => Boolean(candidateUlid.value.trim() && credDefUlid.value))
 const resultFields = computed(() => checkResult.value || {})
-const viewDetailLabel = computed(() => copy.value.viewDetail || (isZh.value ? "查看详情" : "View Details"))
-const detailDialogTitle = computed(() => copy.value.detailDialogTitle || (isZh.value ? "权限详情" : "Permission Details"))
-const closeLabel = computed(() => copy.value.close || (isZh.value ? "关闭" : "Close"))
-const clearInputLabel = computed(() => copy.value.clearInput || (isZh.value ? "清除输入" : "Clear input"))
+const viewDetailLabel = computed(() => copy.value.viewDetail)
+const detailDialogTitle = computed(() => copy.value.detailDialogTitle)
+const closeLabel = computed(() => copy.value.close)
 
 const actions = computed(() => [
   {
@@ -38,6 +40,7 @@ const actions = computed(() => [
     desc: copy.value.actions.grant.desc,
     endpoint: "/api/permissions/grant",
     icon: ShieldCheck,
+    danger: false,
     tone: "bg-accent-600 text-white shadow-sm hover:bg-accent-700",
   },
   {
@@ -46,6 +49,7 @@ const actions = computed(() => [
     desc: copy.value.actions.revokeUpload.desc,
     endpoint: "/api/permissions/revoke",
     icon: ShieldOff,
+    danger: false,
     tone: "bg-white text-amber-700 ring-1 ring-amber-200 ring-inset hover:bg-amber-50",
   },
   {
@@ -54,6 +58,7 @@ const actions = computed(() => [
     desc: copy.value.actions.markExpired.desc,
     endpoint: "/api/permissions/mark-expired",
     icon: FileWarning,
+    danger: true,
     tone: "bg-white text-red-700 ring-1 ring-red-200 ring-inset hover:bg-red-50",
   },
   {
@@ -62,9 +67,15 @@ const actions = computed(() => [
     desc: copy.value.actions.revokeCredential.desc,
     endpoint: "/api/permissions/revoke-credential",
     icon: UserX,
-    tone: "bg-red-600 text-white shadow-sm hover:bg-red-700",
+    danger: true,
+    tone: "bg-white text-red-700 ring-1 ring-red-200 ring-inset hover:bg-red-50",
   },
 ])
+
+const primaryActions = computed(() => actions.value.filter((item) => !item.danger))
+const dangerActions = computed(() => actions.value.filter((item) => item.danger))
+
+const ULID_LIKE_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/i
 
 function definitionUlid(definition: JsonRecord | null | undefined) {
   return String(pickFirst(definition || {}, ["cred_def_ulid", "cred_def_id", "qual_ulid"]) || "")
@@ -72,6 +83,10 @@ function definitionUlid(definition: JsonRecord | null | undefined) {
 
 function definitionName(definition: JsonRecord | null | undefined) {
   return String(pickFirst(definition || {}, ["name", "name_hint", "title"]) || definitionUlid(definition) || copy.value.unnamedDefinition)
+}
+
+function isSelectedDefinition(definition: JsonRecord) {
+  return definitionUlid(selectedDefinition.value) === definitionUlid(definition)
 }
 
 function selectDefinition(definition: JsonRecord) {
@@ -85,15 +100,33 @@ function openDetail(definition: JsonRecord) {
   detailOpen.value = true
 }
 
-function clearCandidate() {
-  candidateUlid.value = ""
-  checkResult.value = null
-  detailOpen.value = false
-}
-
 function resultStatus() {
   return pickFirst(checkResult.value || {}, ["credential_status", "status", "state", "eligible"])
 }
+
+function isStructuredValue(value: unknown) {
+  return Array.isArray(value) || (!!value && typeof value === "object")
+}
+
+function isUlidValue(value: unknown): value is string {
+  return typeof value === "string" && ULID_LIKE_RE.test(value.trim())
+}
+
+function resultText(key: string, value: unknown) {
+  if (value === undefined || value === null || value === "") return "-"
+  if (/(_at)$/i.test(key) || /At$/.test(key)) {
+    if (typeof value === "number") {
+      const ms = value > 1_000_000_000_000 ? value : value * 1000
+      return formatDate(new Date(ms).toISOString())
+    }
+    return formatDate(String(value))
+  }
+  return String(value)
+}
+
+watch(candidateUlid, () => {
+  checkResult.value = null
+})
 
 async function loadDefinitions() {
   definitionsLoading.value = true
@@ -194,25 +227,18 @@ onMounted(loadDefinitions)
         <div class="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <label class="grid gap-1.5">
             <span class="ui-label">{{ copy.candidateUlid }}</span>
-            <div class="relative">
-              <input v-model="candidateUlid" class="ui-input tnum pr-9" maxlength="64" :placeholder="copy.candidatePlaceholder" />
-              <button
-                v-if="candidateUlid"
-                class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
-                type="button"
-                :aria-label="clearInputLabel"
-                :title="clearInputLabel"
-                @click="clearCandidate"
-              >
-                <X class="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <CandidatePicker v-model="candidateUlid" />
           </label>
           <button class="ui-btn ui-btn-primary" type="button" :disabled="loading || !canCheck" @click="check">
             <Loader2 v-if="loading && !activeAction" class="h-4 w-4 animate-spin" />
             <Search v-else class="h-4 w-4" />
             {{ copy.checkPermission }}
           </button>
+        </div>
+        <div v-if="selectedDefinition" class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-slate-100 pt-3">
+          <span class="ui-label">{{ copy.credentialDefinition }}</span>
+          <span class="break-words text-sm font-medium text-ink">{{ definitionName(selectedDefinition) }}</span>
+          <UlidChip :value="credDefUlid" />
         </div>
       </section>
 
@@ -241,14 +267,26 @@ onMounted(loadDefinitions)
           <div
             v-for="definition in definitions"
             :key="definitionUlid(definition)"
-            class="grid cursor-pointer gap-3 px-4 py-4 transition-colors duration-150 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:px-5"
-            :class="definitionUlid(selectedDefinition) === definitionUlid(definition) ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
+            class="relative grid cursor-pointer gap-3 px-4 py-4 transition-colors duration-150 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:px-5"
+            :class="isSelectedDefinition(definition) ? 'bg-accent-50/60' : 'hover:bg-slate-50'"
+            role="button"
+            tabindex="0"
+            :aria-pressed="isSelectedDefinition(definition)"
             @click="selectDefinition(definition)"
+            @keydown.enter.prevent="selectDefinition(definition)"
+            @keydown.space.prevent="selectDefinition(definition)"
           >
-            <div class="min-w-0">
-              <div class="break-words text-sm font-medium text-ink">{{ definitionName(definition) }}</div>
-              <div class="mt-0.5 text-xs text-slate-500">{{ definition.category || "-" }}</div>
-              <div class="tnum mt-1 break-all text-xs text-slate-400">ID: {{ definitionUlid(definition) || "-" }}</div>
+            <span v-if="isSelectedDefinition(definition)" class="absolute inset-y-0 left-0 w-0.5 bg-accent-600" aria-hidden="true" />
+            <div class="flex min-w-0 items-start gap-3">
+              <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
+                <CircleCheck v-if="isSelectedDefinition(definition)" class="h-4 w-4 text-accent-600" />
+                <Circle v-else class="h-4 w-4 text-slate-300" />
+              </span>
+              <div class="min-w-0">
+                <div class="break-words text-sm font-medium text-ink">{{ definitionName(definition) }}</div>
+                <div class="mt-0.5 text-xs text-slate-500">{{ definition.category || "-" }}</div>
+                <div class="mt-1"><UlidChip :value="definitionUlid(definition)" /></div>
+              </div>
             </div>
             <button class="ui-btn ui-btn-secondary md:justify-self-end" type="button" @click.stop="openDetail(definition)">
               {{ viewDetailLabel }}
@@ -294,12 +332,12 @@ onMounted(loadDefinitions)
                   <div class="mt-3 grid gap-3 md:grid-cols-2">
                     <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                       <div class="ui-label">{{ copy.candidate }}</div>
-                      <div class="tnum mt-1.5 break-all text-sm font-medium text-ink">{{ candidateUlid || "-" }}</div>
+                      <div class="mt-1.5"><UlidChip :value="candidateUlid" /></div>
                     </div>
                     <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                       <div class="ui-label">{{ copy.credentialDefinition }}</div>
                       <div class="mt-1.5 break-all text-sm font-medium text-ink">{{ definitionName(selectedDefinition) }}</div>
-                      <div class="tnum mt-1 break-all text-xs text-slate-400">{{ credDefUlid || "-" }}</div>
+                      <div class="mt-1"><UlidChip :value="credDefUlid" /></div>
                     </div>
                   </div>
                 </section>
@@ -316,21 +354,20 @@ onMounted(loadDefinitions)
                     </div>
                     <div v-else class="mt-3 space-y-4">
                       <div class="grid gap-3 md:grid-cols-2">
-                        <label v-for="(value, key) in resultFields" :key="key" class="grid gap-1.5">
-                          <span class="ui-label break-all">{{ key }}</span>
-                          <textarea
-                            v-if="Array.isArray(value) || (value && typeof value === 'object')"
-                            class="ui-textarea tnum min-h-24"
-                            disabled
-                            :value="JSON.stringify(value, null, 2)"
-                          />
-                          <input
-                            v-else
-                            class="ui-input tnum"
-                            disabled
-                            :value="String(value ?? '-')"
-                          />
-                        </label>
+                        <div
+                          v-for="(value, key) in resultFields"
+                          :key="key"
+                          class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5"
+                          :class="isStructuredValue(value) ? 'md:col-span-2' : ''"
+                        >
+                          <div class="ui-label break-all">{{ key }}</div>
+                          <pre
+                            v-if="isStructuredValue(value)"
+                            class="dark-scroll mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-sidebar px-3 py-2.5 font-mono text-xs leading-5 text-slate-300"
+                          >{{ JSON.stringify(value, null, 2) }}</pre>
+                          <div v-else-if="isUlidValue(value)" class="mt-1.5"><UlidChip :value="value" /></div>
+                          <div v-else class="tnum mt-1.5 break-all text-sm text-slate-700">{{ resultText(String(key), value) }}</div>
+                        </div>
                       </div>
                       <JsonPreview
                         :title="copy.rawJson"
@@ -353,7 +390,7 @@ onMounted(loadDefinitions)
                     </label>
                     <div class="mt-4 grid gap-2.5">
                       <button
-                        v-for="item in actions"
+                        v-for="item in primaryActions"
                         :key="item.key"
                         class="rounded-lg px-3.5 py-3 text-left transition-all duration-150 select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
                         :class="item.tone"
@@ -368,6 +405,31 @@ onMounted(loadDefinitions)
                         </div>
                         <div class="mt-1 text-xs opacity-80">{{ item.desc }}</div>
                       </button>
+                    </div>
+                    <!-- 危险操作区 -->
+                    <div class="mt-4 border-t border-red-200/70 pt-3">
+                      <div class="flex items-center gap-1.5 text-xs font-medium text-red-600">
+                        <TriangleAlert class="h-3.5 w-3.5" />
+                        {{ common.dangerZone }}
+                      </div>
+                      <div class="mt-2.5 grid gap-2.5">
+                        <button
+                          v-for="item in dangerActions"
+                          :key="item.key"
+                          class="rounded-lg px-3.5 py-3 text-left transition-all duration-150 select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+                          :class="item.tone"
+                          type="button"
+                          :disabled="loading || !canCheck"
+                          @click="runAction(item)"
+                        >
+                          <div class="flex items-center gap-2 text-sm font-medium">
+                            <Loader2 v-if="activeAction === item.key" class="h-4 w-4 animate-spin" />
+                            <component :is="item.icon" v-else class="h-4 w-4" />
+                            {{ item.title }}
+                          </div>
+                          <div class="mt-1 text-xs opacity-80">{{ item.desc }}</div>
+                        </button>
+                      </div>
                     </div>
                   </aside>
                 </section>

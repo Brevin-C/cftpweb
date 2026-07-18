@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { AlertTriangle, Boxes, Copy, Inbox, Loader2, Plus, RefreshCw, Save, Send, Trash2, UploadCloud, X } from "lucide-vue-next"
-import { computed, onMounted, ref, watch } from "vue"
+import { AlertTriangle, Archive, ArrowUpRight, Boxes, ChevronDown, ChevronRight, Copy, CornerDownRight, Eye, Inbox, Loader2, Plus, RefreshCw, Save, Send, Trash2, UploadCloud, X } from "lucide-vue-next"
+import { computed, onMounted, ref, watch, type Component } from "vue"
+import { RouterLink } from "vue-router"
 import { toast } from "vue-sonner"
 
+import JsonPreview from "@/components/JsonPreview.vue"
 import PricingEditor from "@/components/PricingEditor.vue"
+import RowMenu from "@/components/RowMenu.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
 import { useAdminLanguage } from "@/lib/language"
 import { badgeClass, pickFirst } from "@/lib/status"
+import { groupByLineage, lineageStem, type LineageGroup } from "@/lib/versionGroup"
 
 type BundleForm = {
   bundle_ulid: string
@@ -118,6 +123,7 @@ const limit = 10
 let nextCreateItemKey = 1
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.bundlesAdmin)
+const common = computed(() => t.value.common)
 
 const currentPage = computed(() => Math.floor(offset.value / limit) + 1)
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / limit)))
@@ -137,6 +143,66 @@ const statusActionCount = computed(() => [
   canDeleteSelectedBundle.value,
 ].filter(Boolean).length)
 
+const statusChips = computed(() => [
+  { value: "", label: copy.value.allStatus },
+  { value: "Draft", label: copy.value.statusOptions.Draft },
+  { value: "Active", label: copy.value.statusOptions.Active },
+  { value: "Deprecated", label: copy.value.statusOptions.Deprecated },
+])
+
+// P4 版本族分组：纯前端 computed，不改任何请求。
+const expandedStems = ref<Set<string>>(new Set())
+const bundleGroups = computed(() => groupByLineage(bundles.value, lineageNameOf))
+
+function lineageNameOf(bundle: JsonRecord) {
+  const raw = String(pickFirst(bundle, ["name", "title"]) || "").trim()
+  return raw || bundleUlid(bundle)
+}
+
+function bundleGroupTitle(group: LineageGroup<JsonRecord>) {
+  return lineageStem(bundleName(group.primary)) || bundleName(group.primary)
+}
+
+function toggleStem(stem: string) {
+  const next = new Set(expandedStems.value)
+  if (next.has(stem)) next.delete(stem)
+  else next.add(stem)
+  expandedStems.value = next
+}
+
+function isDeprecatedBundle(bundle: JsonRecord) {
+  return bundleStatusKey(bundle) === "deprecated"
+}
+
+function selectStatusChip(value: string) {
+  if (statusFilter.value === value) return
+  statusFilter.value = value
+}
+
+function rowMenuItems(bundle: JsonRecord) {
+  const statusKey = bundleStatusKey(bundle)
+  const items: { key: string; label: string; icon?: Component; danger?: boolean }[] = [
+    { key: "detail", label: copy.value.viewDetails, icon: Eye },
+    { key: "clone", label: copy.value.duplicateDraft, icon: Copy },
+  ]
+  if (statusKey === "draft") items.push({ key: "publish", label: copy.value.publish, icon: Send })
+  if (statusKey === "published") items.push({ key: "deprecate", label: copy.value.deprecate, icon: Archive })
+  if (statusKey === "draft") items.push({ key: "delete", label: copy.value.delete, icon: Trash2, danger: true })
+  return items
+}
+
+async function onRowMenuSelect(bundle: JsonRecord, key: string) {
+  if (key === "detail") {
+    await selectBundle(bundle)
+    return
+  }
+  await selectBundle(bundle, false)
+  if (key === "clone") await duplicateBundle()
+  else if (key === "publish") await publish()
+  else if (key === "deprecate") await deprecate()
+  else if (key === "delete") showDeleteConfirm.value = true
+}
+
 const createItemTypeOptions = computed(() => [
   { value: "pipeline" as const, label: copy.value.createItemTypes.pipeline },
   { value: "membership" as const, label: copy.value.createItemTypes.membership },
@@ -149,16 +215,15 @@ const createItemsJson = computed(() => {
   })), null, 2)
 })
 const detailTabs = computed(() => [
-  { key: "summary" as const, title: copy.value.tabs.summary, count: selected.value ? 1 : 0 },
-  { key: "meta" as const, title: copy.value.tabs.meta, count: 1 },
-  { key: "pricing" as const, title: copy.value.tabs.pricing, count: 2 },
+  { key: "summary" as const, title: copy.value.tabs.summary, count: 0 },
+  { key: "meta" as const, title: copy.value.tabs.meta, count: 0 },
+  { key: "pricing" as const, title: copy.value.tabs.pricing, count: 0 },
   { key: "actions" as const, title: copy.value.tabs.actions, count: statusActionCount.value },
 ])
 const summaryFields = computed<SummaryField[]>(() => {
   const bundle = selected.value
   if (!bundle) return []
   return [
-    { label: copy.value.summary.displayPrice, value: displayPrice(bundle) },
     { label: copy.value.summary.version, value: String(bundle.version ?? "-") },
   ]
 })
@@ -344,30 +409,43 @@ function pipelineUnitIds(value: unknown) {
   return unitIds
 }
 
-function bundleTargetSummary(bundle: JsonRecord | null | undefined) {
-  const directPipelineId = String(pickFirst(bundle || {}, ["pipeline_id", "pipeline_cc_ulid"]) || "")
-  const directMembershipId = String(pickFirst(bundle || {}, ["membership_id", "membership_ulid"]) || "")
-  const directSummaries = [
-    directPipelineId ? `${copy.value.createItemTypes.pipeline} · ${directPipelineId}` : "",
-    directMembershipId ? `${copy.value.createItemTypes.membership} · ${directMembershipId}` : "",
-  ].filter(Boolean)
-  if (directSummaries.length) return directSummaries.join(" + ")
+function bundlePipelineRefs(bundle: JsonRecord | null | undefined) {
+  const direct = String(pickFirst(bundle || {}, ["pipeline_id", "pipeline_cc_ulid"]) || "").trim()
+  const refs = pipelineRefsFromItemsJson(String(bundle?.items_json || ""))
+  if (direct && !refs.includes(direct)) refs.unshift(direct)
+  return refs
+}
 
-  const parsed = parseJsonSilently(String(bundle?.items_json || ""))
-  const items = Array.isArray(parsed) ? parsed : parsed && typeof parsed === "object" ? [parsed] : []
-  const summaries: string[] = []
-  for (const item of items) {
-    const record = asRecord(item)
-    if (!record) continue
-    const itemType = String(record.item_type || record.type || record.itemType || record.kind || "").toLowerCase()
-    const ref = String(record.ref_ulid || record.item_id || record.id || record.pipeline_id || record.pipeline_cc_ulid || record.membership_id || "").trim()
-    if (!ref) continue
-    if (itemType.includes("pipeline")) summaries.push(`${copy.value.createItemTypes.pipeline} · ${ref}`)
-    else if (itemType.includes("membership")) summaries.push(`${copy.value.createItemTypes.membership} · ${ref}`)
-    else summaries.push(`${itemType || copy.value.fields.linkedTarget} · ${ref}`)
-  }
-  if (summaries.length <= 2) return summaries.join(" + ")
-  return `${summaries.slice(0, 2).join(" + ")} + ${copy.value.moreLinkedItems(summaries.length - 2)}`
+function bundleMembershipRefs(bundle: JsonRecord | null | undefined) {
+  const direct = String(pickFirst(bundle || {}, ["membership_id", "membership_ulid"]) || "").trim()
+  const refs = membershipRefsFromItemsJson(String(bundle?.items_json || ""))
+  if (direct && !refs.includes(direct)) refs.unshift(direct)
+  return refs
+}
+
+function linkedPipelineTarget(id: string) {
+  return pipelineOptions.value.find((item) => pipelineTargetOption(item).id === id) || null
+}
+
+// P1 实体链接：仅当已加载的认证配置里能找到分类数据时，才渲染跳 /pipelines?category= 的活链接。
+function pipelineCategoryFor(id: string) {
+  const target = linkedPipelineTarget(id)
+  return String(pickFirst(target || {}, ["category_tips"]) || "").trim()
+}
+
+function pipelineTitleFor(id: string) {
+  const target = linkedPipelineTarget(id)
+  return target ? pipelineTargetOption(target).title : ""
+}
+
+function isPipelineTypeValue(value: unknown) {
+  return normalizeItemType(value).includes("pipeline")
+}
+
+const detailIdKeys = ["bundle_ulid", "bundle_id", "thumbnail_object_key", "thumbnail_file_hash"]
+
+function isIdField(key: string) {
+  return detailIdKeys.includes(key)
 }
 
 function displayPrice(bundle: JsonRecord | null | undefined) {
@@ -1227,7 +1305,11 @@ watch(activeTab, (tab) => {
 watch(() => form.value.items_json, () => {
   if (mode.value === "detail" && activeTab.value === "pricing") void loadPricingTargets()
 })
-onMounted(load)
+onMounted(() => {
+  void load()
+  // 预取可关联认证配置（既有 API），用于列表/详情里的「绑定认证」实体链接分类数据。
+  void loadCreateTargetOptions()
+})
 </script>
 
 <template>
@@ -1265,12 +1347,22 @@ onMounted(load)
               </div>
               <span class="tnum rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.totalText(total) }}</span>
             </div>
-            <select v-model="statusFilter" class="ui-input md:w-56">
-              <option value="">{{ copy.allStatus }}</option>
-              <option value="Draft">{{ copy.statusOptions.Draft }}</option>
-              <option value="Active">{{ copy.statusOptions.Active }}</option>
-              <option value="Deprecated">{{ copy.statusOptions.Deprecated }}</option>
-            </select>
+          </div>
+          <div class="mt-4 flex flex-wrap items-center gap-2" role="tablist">
+            <button
+              v-for="chip in statusChips"
+              :key="chip.value"
+              type="button"
+              role="tab"
+              :aria-selected="statusFilter === chip.value"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+              :class="statusFilter === chip.value
+                ? 'bg-accent-600 text-white shadow-sm'
+                : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+              @click="selectStatusChip(chip.value)"
+            >
+              {{ chip.label }}
+            </button>
           </div>
         </div>
         <div v-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
@@ -1278,52 +1370,120 @@ onMounted(load)
           {{ copy.loading }}
         </div>
         <template v-else>
-          <div class="hidden grid-cols-[minmax(0,1fr)_160px_110px_170px_112px] gap-4 border-b border-slate-200/70 bg-slate-50 px-5 py-3 text-xs font-medium text-slate-500 md:grid">
+          <div v-if="bundles.length" class="hidden grid-cols-[minmax(0,1fr)_110px_170px_120px] gap-4 border-b border-slate-200/70 bg-slate-50 px-5 py-3 text-xs font-medium text-slate-500 md:grid">
             <span>{{ copy.columns.bundle }}</span>
-            <span class="text-center">{{ copy.columns.status }}</span>
             <span class="text-center">{{ copy.columns.version }}</span>
             <span class="text-right">{{ copy.columns.updatedAt }}</span>
             <span class="text-right">{{ copy.columns.action }}</span>
           </div>
           <div class="divide-y divide-slate-100">
-            <div
-              v-for="bundle in bundles"
-              :key="bundleUlid(bundle)"
-              class="flex w-full cursor-pointer flex-col px-4 py-4 text-left transition-colors duration-150 hover:bg-slate-50 md:grid md:grid-cols-[minmax(0,1fr)_160px_110px_170px_112px] md:items-center md:gap-4 md:px-5"
-              :class="mode === 'detail' && selectedId === bundleUlid(bundle) ? 'bg-accent-50/60' : ''"
-              role="button"
-              tabindex="0"
-              @click="selectBundle(bundle)"
-              @keydown.enter.prevent="selectBundle(bundle)"
-              @keydown.space.prevent="selectBundle(bundle)"
-            >
-              <div class="min-w-0">
-                <div class="break-words text-sm font-medium text-ink md:truncate">{{ bundleName(bundle) }}</div>
-                <div class="mt-0.5 line-clamp-1 text-xs text-slate-400">{{ bundle.description || copy.noDescription }}</div>
-                <div class="mt-2 flex flex-wrap gap-1.5">
-                  <span class="tnum max-w-full break-all rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{{ copy.displayPricePrefix }}{{ displayPrice(bundle) }}</span>
-                  <span v-if="bundleTargetSummary(bundle)" class="tnum max-w-full break-all rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{{ copy.linkedTargetPrefix }}{{ bundleTargetSummary(bundle) }}</span>
-                  <span class="tnum max-w-full break-all rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{{ copy.fields.idPrefix }}{{ bundleUlid(bundle) || "-" }}</span>
+            <template v-for="group in bundleGroups" :key="bundleUlid(group.primary) || group.stem">
+              <div
+                class="group flex w-full cursor-pointer flex-col px-4 py-4 text-left transition-colors duration-150 hover:bg-slate-50 md:grid md:grid-cols-[minmax(0,1fr)_110px_170px_120px] md:items-center md:gap-4 md:px-5"
+                :class="mode === 'detail' && selectedId === bundleUlid(group.primary) ? 'bg-accent-50/60' : ''"
+                role="button"
+                tabindex="0"
+                @click="selectBundle(group.primary)"
+                @keydown.enter.prevent="selectBundle(group.primary)"
+                @keydown.space.prevent="selectBundle(group.primary)"
+              >
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="break-words text-sm font-medium text-ink" :title="bundleName(group.primary)">{{ bundleGroupTitle(group) }}</span>
+                    <button
+                      v-if="group.history.length"
+                      type="button"
+                      class="tnum inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-slate-100 px-2 text-xs font-medium text-slate-500 transition-colors duration-150 hover:bg-slate-200 hover:text-slate-700"
+                      :aria-expanded="expandedStems.has(group.stem)"
+                      :title="expandedStems.has(group.stem) ? common.collapse : common.expand"
+                      @click.stop="toggleStem(group.stem)"
+                    >
+                      {{ common.historyVersions }} {{ group.history.length }}
+                      <ChevronDown class="h-3 w-3 transition-transform duration-200" :class="expandedStems.has(group.stem) ? 'rotate-180' : ''" />
+                    </button>
+                  </div>
+                  <div class="mt-0.5 line-clamp-1 text-xs text-slate-400">{{ group.primary.description || copy.noDescription }}</div>
+                  <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                    <span class="tnum text-sm font-semibold text-ink">{{ displayPrice(group.primary) }}</span>
+                    <span class="ui-badge" :class="badgeClass(bundleStatusBadgeValue(group.primary))">{{ bundleStatusLabel(group.primary) }}</span>
+                  </div>
+                  <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <span v-if="bundlePipelineRefs(group.primary).length || bundleMembershipRefs(group.primary).length" class="ui-label">{{ copy.linkedTargetPrefix }}</span>
+                    <span v-for="ref in bundlePipelineRefs(group.primary)" :key="`p-${ref}`" class="inline-flex max-w-full items-center gap-1.5">
+                      <RouterLink
+                        v-if="pipelineCategoryFor(ref)"
+                        :to="{ path: '/pipelines', query: { category: pipelineCategoryFor(ref) } }"
+                        class="inline-flex items-center gap-1 text-xs text-slate-700 underline decoration-dashed decoration-slate-300 underline-offset-4 transition-colors duration-150 hover:text-accent-700 hover:decoration-accent-400"
+                        @click.stop
+                      >
+                        {{ pipelineTitleFor(ref) || copy.createItemTypes.pipeline }}
+                        <ArrowUpRight class="h-3.5 w-3.5 text-slate-400" />
+                      </RouterLink>
+                      <span v-else class="text-xs text-slate-500">{{ copy.createItemTypes.pipeline }}</span>
+                      <UlidChip :value="ref" />
+                    </span>
+                    <span v-for="ref in bundleMembershipRefs(group.primary)" :key="`m-${ref}`" class="inline-flex max-w-full items-center gap-1.5">
+                      <span class="text-xs text-slate-500">{{ copy.createItemTypes.membership }}</span>
+                      <UlidChip :value="ref" />
+                    </span>
+                    <span class="inline-flex max-w-full items-center gap-1.5">
+                      <span class="ui-label">{{ copy.fields.idPrefix }}</span>
+                      <UlidChip :value="bundleUlid(group.primary)" />
+                    </span>
+                  </div>
                 </div>
+                <span class="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 py-2 md:mt-0 md:block md:self-center md:justify-self-center md:border-t-0 md:py-0 md:text-center">
+                  <span class="ui-label md:hidden">{{ copy.columns.version }}</span>
+                  <span class="tnum text-sm text-slate-600">{{ copy.fields.versionPrefix }} {{ group.primary.version || 0 }}</span>
+                </span>
+                <span class="flex items-center justify-between gap-3 border-t border-slate-100 py-2 md:block md:self-center md:justify-self-end md:border-t-0 md:py-0 md:text-right">
+                  <span class="ui-label md:hidden">{{ copy.columns.updatedAt }}</span>
+                  <span class="tnum text-sm text-slate-600">{{ formatDate(String(group.primary.updated_at || group.primary.created_at || "")) }}</span>
+                </span>
+                <span class="flex items-center justify-end gap-1 border-t border-slate-100 pt-3 md:justify-self-end md:border-t-0 md:pt-0">
+                  <RowMenu :items="rowMenuItems(group.primary)" @select="(key) => onRowMenuSelect(group.primary, key)" />
+                  <ChevronRight class="h-4 w-4 shrink-0 text-slate-300 transition-colors duration-150 group-hover:text-slate-400" aria-hidden="true" />
+                </span>
               </div>
-              <span class="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 py-2 md:mt-0 md:block md:self-center md:justify-self-center md:border-t-0 md:py-0">
-                <span class="ui-label md:hidden">{{ copy.columns.status }}</span>
-                <span class="ui-badge" :class="badgeClass(bundleStatusBadgeValue(bundle))">{{ bundleStatusLabel(bundle) }}</span>
-              </span>
-              <span class="flex items-center justify-between gap-3 border-t border-slate-100 py-2 md:block md:self-center md:border-t-0 md:py-0 md:text-center">
-                <span class="ui-label md:hidden">{{ copy.columns.version }}</span>
-                <span class="tnum text-sm text-slate-600">{{ copy.fields.versionPrefix }} {{ bundle.version || 0 }}</span>
-              </span>
-              <span class="flex items-center justify-between gap-3 border-t border-slate-100 py-2 md:block md:self-center md:justify-self-end md:border-t-0 md:py-0 md:text-right">
-                <span class="ui-label md:hidden">{{ copy.columns.updatedAt }}</span>
-                <span class="tnum text-sm text-slate-600">{{ formatDate(String(bundle.updated_at || bundle.created_at || "")) }}</span>
-              </span>
-              <span class="flex border-t border-slate-100 pt-3 md:block md:self-center md:justify-self-end md:border-t-0 md:pt-0">
-                <button class="ui-btn ui-btn-secondary w-full md:w-auto" type="button" @click.stop="selectBundle(bundle)">
-                  {{ copy.viewDetails }}
-                </button>
-              </span>
-            </div>
+              <template v-if="expandedStems.has(group.stem)">
+                <div
+                  v-for="old in group.history"
+                  :key="bundleUlid(old)"
+                  class="flex w-full cursor-pointer flex-col bg-slate-50/60 px-4 py-3 text-left transition-colors duration-150 hover:bg-slate-100/60 md:grid md:grid-cols-[minmax(0,1fr)_110px_170px_120px] md:items-center md:gap-4 md:px-5"
+                  :class="mode === 'detail' && selectedId === bundleUlid(old) ? 'bg-accent-50/60' : ''"
+                  role="button"
+                  tabindex="0"
+                  @click="selectBundle(old)"
+                  @keydown.enter.prevent="selectBundle(old)"
+                  @keydown.space.prevent="selectBundle(old)"
+                >
+                  <div class="min-w-0 md:pl-2">
+                    <div class="flex flex-wrap items-center gap-2" :class="isDeprecatedBundle(old) ? 'opacity-60' : ''">
+                      <CornerDownRight class="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                      <span class="break-words text-sm text-slate-500">{{ bundleName(old) }}</span>
+                      <span class="ui-badge" :class="badgeClass(bundleStatusBadgeValue(old))">{{ bundleStatusLabel(old) }}</span>
+                      <span v-if="isDeprecatedBundle(old)" class="text-xs text-slate-400">{{ common.deprecatedMuted }}</span>
+                    </div>
+                    <div class="mt-1 flex flex-wrap items-center gap-2 pl-5">
+                      <span class="tnum text-xs text-slate-500">{{ displayPrice(old) }}</span>
+                      <UlidChip :value="bundleUlid(old)" />
+                    </div>
+                  </div>
+                  <span class="mt-2 flex items-center justify-between gap-3 border-t border-slate-100 py-2 md:mt-0 md:block md:self-center md:justify-self-center md:border-t-0 md:py-0 md:text-center">
+                    <span class="ui-label md:hidden">{{ copy.columns.version }}</span>
+                    <span class="tnum text-xs text-slate-500">{{ copy.fields.versionPrefix }} {{ old.version || 0 }}</span>
+                  </span>
+                  <span class="flex items-center justify-between gap-3 border-t border-slate-100 py-2 md:block md:self-center md:justify-self-end md:border-t-0 md:py-0 md:text-right">
+                    <span class="ui-label md:hidden">{{ copy.columns.updatedAt }}</span>
+                    <span class="tnum text-xs text-slate-500">{{ formatDate(String(old.updated_at || old.created_at || "")) }}</span>
+                  </span>
+                  <span class="flex items-center justify-end gap-1 border-t border-slate-100 pt-2 md:justify-self-end md:border-t-0 md:pt-0">
+                    <RowMenu :items="rowMenuItems(old)" @select="(key) => onRowMenuSelect(old, key)" />
+                    <ChevronRight class="h-4 w-4 shrink-0 text-slate-300" aria-hidden="true" />
+                  </span>
+                </div>
+              </template>
+            </template>
           </div>
         </template>
         <div v-if="!loading && !bundles.length" class="ui-empty">
@@ -1427,7 +1587,7 @@ onMounted(load)
                   <button type="button" class="ui-btn ui-btn-secondary w-full sm:w-auto" :disabled="uploadingThumbnail" @click="thumbnailFileInput?.click()">
                     <Loader2 v-if="uploadingThumbnail" class="h-4 w-4 animate-spin" />
                     <UploadCloud v-else class="h-4 w-4" />
-                    {{ uploadingThumbnail ? (copy as any).uploading || "上传中..." : (copy as any).uploadThumbnail || "上传封面图" }}
+                    {{ uploadingThumbnail ? t.resourcePacksAdmin.uploading : t.resourcePacksAdmin.uploadThumbnail }}
                   </button>
                 </div>
                 <label class="grid gap-1.5 md:col-span-2">
@@ -1438,7 +1598,7 @@ onMounted(load)
             </section>
 
             <details class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5 md:p-5">
-              <summary class="cursor-pointer text-sm font-medium text-slate-700">{{ (copy as any).advancedConfig || "高级配置" }}</summary>
+              <summary class="cursor-pointer text-sm font-medium text-slate-700">{{ t.lmsAdmin.advancedConfig }}</summary>
               <div class="mt-4 grid gap-4 md:grid-cols-2">
                 <label class="grid grid-rows-[auto_auto_1.25rem] gap-1.5 md:col-span-2">
                   <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.bundleGpath }}</span>
@@ -1479,8 +1639,14 @@ onMounted(load)
         <template v-else>
           <div class="ui-modal-head">
             <div class="min-w-0">
-              <h3 class="break-words text-[15px] font-semibold text-ink">{{ bundleName(selected) }}</h3>
-              <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ selectedId }}</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="break-words text-[15px] font-semibold text-ink">{{ bundleName(selected) }}</h3>
+                <span class="ui-badge" :class="badgeClass(bundleStatusBadgeValue(selected))">{{ bundleStatusLabel(selected) }}</span>
+              </div>
+              <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="tnum text-[28px] font-semibold leading-tight tracking-tight text-ink">{{ displayPrice(selected) }}</span>
+                <UlidChip :value="selectedId" />
+              </div>
             </div>
             <button class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700" type="button" :aria-label="copy.close" @click="closeDetail">
               <X class="h-4 w-4" />
@@ -1500,7 +1666,7 @@ onMounted(load)
                 @click="activeTab = tab.key"
               >
                 {{ tab.title }}
-                <span class="tnum rounded bg-slate-200/70 px-1.5 text-[11px] text-slate-500">{{ tab.count }}</span>
+                <span v-if="tab.count" class="tnum rounded bg-slate-200/70 px-1.5 text-[11px] text-slate-500">{{ tab.count }}</span>
               </button>
             </div>
           </div>
@@ -1522,8 +1688,22 @@ onMounted(load)
                   <div class="ui-label">{{ copy.pricingPreview.linkedItems }}</div>
                   <div v-if="linkedItemsPreview.length" class="mt-3 grid gap-2 md:grid-cols-2">
                     <div v-for="item in linkedItemsPreview" :key="`${item.type}-${item.ref}`" class="rounded-lg bg-white p-3 ring-1 ring-slate-900/5">
-                      <div class="text-sm font-medium text-ink">{{ copy.pricingPreview.itemType }}: {{ linkedItemTypeLabel(item.type) }}</div>
-                      <div class="tnum mt-1 break-all font-mono text-xs text-slate-600">{{ copy.pricingPreview.itemRef }}: {{ item.ref }}</div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-medium text-ink">{{ linkedItemTypeLabel(item.type) }}</span>
+                        <RouterLink
+                          v-if="isPipelineTypeValue(item.type) && pipelineCategoryFor(item.ref)"
+                          :to="{ path: '/pipelines', query: { category: pipelineCategoryFor(item.ref) } }"
+                          class="inline-flex items-center gap-1 text-xs text-slate-700 underline decoration-dashed decoration-slate-300 underline-offset-4 transition-colors duration-150 hover:text-accent-700 hover:decoration-accent-400"
+                          @click.stop
+                        >
+                          {{ common.openLink }}
+                          <ArrowUpRight class="h-3.5 w-3.5 text-slate-400" />
+                        </RouterLink>
+                      </div>
+                      <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <span class="ui-label">{{ copy.pricingPreview.itemRef }}</span>
+                        <UlidChip :value="item.ref" />
+                      </div>
                     </div>
                   </div>
                   <div v-else class="ui-empty">
@@ -1532,25 +1712,35 @@ onMounted(load)
                   </div>
                 </div>
                 <div class="grid gap-3 md:grid-cols-2">
-                  <div v-for="field in selectedFields" :key="field.key" class="grid gap-1.5" :class="isStructuredValue(field.value) ? 'md:col-span-2' : ''">
-                    <span class="ui-label">{{ field.label }}</span>
-                    <pre
-                      v-if="isStructuredValue(field.value)"
-                      class="dark-scroll tnum max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-sidebar p-4 font-mono text-xs leading-5 text-slate-300"
-                    >{{ jsonText(field.value) }}</pre>
-                    <div v-else class="break-words rounded-lg bg-slate-50 px-3 py-2 text-sm leading-5 text-slate-700 ring-1 ring-slate-900/5">
-                      {{ detailFieldText(field.key, field.value) }}
+                  <template v-for="field in selectedFields" :key="field.key">
+                    <div v-if="isStructuredValue(field.value)" class="md:col-span-2">
+                      <JsonPreview
+                        :title="field.label"
+                        :text="jsonText(field.value)"
+                        :copy-label="copy.copyJson"
+                        :copied-label="copy.copiedJson"
+                        :copied-message="copy.toasts.jsonCopied"
+                        :copy-error-message="copy.toasts.jsonCopyFailed"
+                        max-height="256px"
+                      />
                     </div>
-                  </div>
+                    <div v-else class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
+                      <div class="ui-label">{{ field.label }}</div>
+                      <div class="mt-1.5">
+                        <UlidChip v-if="isIdField(field.key)" :value="String(field.value ?? '')" />
+                        <span v-else class="break-words text-sm leading-5 text-slate-700">{{ detailFieldText(field.key, field.value) }}</span>
+                      </div>
+                    </div>
+                  </template>
                 </div>
               </div>
 
               <div v-else-if="activeTab === 'meta'" class="space-y-4">
                 <div class="grid gap-4 md:grid-cols-2">
-                  <label class="grid gap-1.5 md:col-span-2">
+                  <div class="grid justify-items-start gap-1.5 md:col-span-2">
                     <span class="ui-label">{{ copy.fields.bundleUlid }}</span>
-                    <input v-model="form.bundle_ulid" disabled class="ui-input tnum font-mono text-xs" />
-                  </label>
+                    <UlidChip :value="form.bundle_ulid" />
+                  </div>
                   <label class="grid gap-1.5 md:col-span-2">
                     <span class="ui-label">{{ copy.fields.name }}</span>
                     <input v-model="form.name" class="ui-input" maxlength="160" />
@@ -1572,13 +1762,13 @@ onMounted(load)
                     <button type="button" class="ui-btn ui-btn-secondary w-full sm:w-auto" :disabled="uploadingThumbnail" @click="thumbnailFileInput?.click()">
                       <Loader2 v-if="uploadingThumbnail" class="h-4 w-4 animate-spin" />
                       <UploadCloud v-else class="h-4 w-4" />
-                      {{ uploadingThumbnail ? (copy as any).uploading || "上传中..." : (copy as any).uploadThumbnail || "上传封面图" }}
+                      {{ uploadingThumbnail ? t.resourcePacksAdmin.uploading : t.resourcePacksAdmin.uploadThumbnail }}
                     </button>
                   </div>
                 </div>
 
                 <details class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5 md:p-5">
-                  <summary class="cursor-pointer text-sm font-medium text-slate-700">{{ (copy as any).advancedConfig || "高级配置" }}</summary>
+                  <summary class="cursor-pointer text-sm font-medium text-slate-700">{{ t.lmsAdmin.advancedConfig }}</summary>
                   <div class="mt-4 grid gap-4">
                     <label class="grid gap-1.5">
                       <span class="ui-label">{{ copy.fields.bundleGpath }}</span>
@@ -1612,7 +1802,18 @@ onMounted(load)
                   <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]">
                     <div class="rounded-lg bg-white p-4 ring-1 ring-slate-900/5">
                       <div class="ui-label">{{ copy.relink.currentPipeline }}</div>
-                      <div v-if="currentPipelineRef" class="tnum mt-1.5 break-all font-mono text-xs text-slate-600">{{ currentPipelineRef }}</div>
+                      <div v-if="currentPipelineRef" class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <UlidChip :value="currentPipelineRef" />
+                        <RouterLink
+                          v-if="pipelineCategoryFor(currentPipelineRef)"
+                          :to="{ path: '/pipelines', query: { category: pipelineCategoryFor(currentPipelineRef) } }"
+                          class="inline-flex items-center gap-1 text-xs text-slate-700 underline decoration-dashed decoration-slate-300 underline-offset-4 transition-colors duration-150 hover:text-accent-700 hover:decoration-accent-400"
+                          @click.stop
+                        >
+                          {{ common.openLink }}
+                          <ArrowUpRight class="h-3.5 w-3.5 text-slate-400" />
+                        </RouterLink>
+                      </div>
                       <div v-else class="mt-1.5 text-sm text-slate-500">{{ copy.relink.noPipelineBinding }}</div>
                     </div>
                     <label class="grid content-start gap-1.5">
@@ -1667,7 +1868,10 @@ onMounted(load)
                       <div v-if="linkedItemsPreview.length" class="mt-3 grid gap-2">
                         <div v-for="item in linkedItemsPreview" :key="`${item.type}-${item.ref}`" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
                           <div class="text-sm font-medium text-slate-600">{{ copy.pricingPreview.itemType }}: {{ linkedItemTypeLabel(item.type) }}</div>
-                          <div class="tnum mt-1 break-all font-mono text-xs text-slate-600">{{ copy.pricingPreview.itemRef }}: {{ item.ref }}</div>
+                          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span class="ui-label">{{ copy.pricingPreview.itemRef }}</span>
+                            <UlidChip :value="item.ref" />
+                          </div>
                         </div>
                       </div>
                       <div v-else class="ui-empty">
@@ -1708,7 +1912,7 @@ onMounted(load)
                         <div v-for="unit in pricingPreview.units" :key="unit.unitId" class="grid gap-3 p-4 xl:grid-cols-[240px_1fr]">
                           <div class="min-w-0">
                             <div class="ui-label">{{ copy.pricingPreview.unitId }}</div>
-                            <div class="tnum mt-1 break-all font-mono text-xs text-slate-600">{{ unit.unitId }}</div>
+                            <div class="mt-1"><UlidChip :value="unit.unitId" /></div>
                           </div>
                           <div v-if="unit.prices.length" class="grid gap-3 lg:grid-cols-3">
                             <div v-for="price in unit.prices" :key="`${unit.unitId}-${price.label}`" class="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-900/5">
@@ -1736,7 +1940,7 @@ onMounted(load)
                         <div v-for="unlock in pricingPreview.unlocks" :key="unlock.targetId" class="grid gap-3 p-4 md:grid-cols-3">
                           <div class="min-w-0">
                             <div class="ui-label">{{ copy.pricingPreview.unlockTarget }}</div>
-                            <div class="tnum mt-1 break-all font-mono text-xs text-slate-600">{{ unlock.targetId }}</div>
+                            <div class="mt-1"><UlidChip :value="unlock.targetId" /></div>
                           </div>
                           <div class="min-w-0">
                             <div class="ui-label">{{ copy.pricingPreview.priceId }}</div>
@@ -1777,7 +1981,7 @@ onMounted(load)
                 <div class="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5 md:p-5">
                   <h4 class="text-sm font-semibold text-ink">{{ copy.actionsTitle }}</h4>
                   <p class="mt-0.5 text-xs text-slate-400">{{ copy.actionsDescription }}</p>
-                  <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  <div class="mt-4 flex flex-wrap gap-3">
                     <button v-if="canCloneSelectedBundle" class="ui-btn ui-btn-secondary" type="button" :disabled="statusActionBusy" @click="duplicateBundle">
                       <Loader2 v-if="duplicating" class="h-4 w-4 animate-spin" />
                       <Copy v-else class="h-4 w-4" />
@@ -1790,15 +1994,28 @@ onMounted(load)
                     </button>
                     <button v-if="canDeprecateSelectedBundle" class="ui-btn ui-btn-secondary" type="button" :disabled="statusActionBusy" @click="deprecate">
                       <Loader2 v-if="deprecating" class="h-4 w-4 animate-spin" />
+                      <Archive v-else class="h-4 w-4" />
                       {{ deprecating ? copy.deprecating : copy.deprecate }}
                     </button>
-                    <button v-if="canDeleteSelectedBundle" class="ui-btn ui-btn-danger" type="button" :disabled="statusActionBusy" @click="showDeleteConfirm = true">
+                  </div>
+                </div>
+                <section v-if="canDeleteSelectedBundle" class="rounded-xl bg-white p-4 shadow-card ring-1 ring-red-200 md:p-5">
+                  <h4 class="flex items-center gap-2 text-[15px] font-semibold text-red-700">
+                    <AlertTriangle class="h-4 w-4" />
+                    {{ common.dangerZone }}
+                  </h4>
+                  <div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50/60 px-3.5 py-2.5">
+                    <div class="min-w-0">
+                      <p class="text-sm font-medium text-ink">{{ copy.delete }}</p>
+                      <p class="mt-0.5 text-xs text-slate-500">{{ copy.deleteConfirmDescription }}</p>
+                    </div>
+                    <button class="ui-btn ui-btn-danger shrink-0" type="button" :disabled="statusActionBusy" @click="showDeleteConfirm = true">
                       <Loader2 v-if="deleting" class="h-4 w-4 animate-spin" />
                       <Trash2 v-else class="h-4 w-4" />
                       {{ deleting ? copy.deleting : copy.delete }}
                     </button>
                   </div>
-                </div>
+                </section>
               </div>
 
             </main>
@@ -1834,7 +2051,7 @@ onMounted(load)
                 </div>
                 <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                   <div class="break-words text-sm font-medium text-ink">{{ bundleName(selected) }}</div>
-                  <div class="tnum mt-1 break-all text-xs text-slate-400">{{ selectedId }}</div>
+                  <div class="mt-1"><UlidChip :value="selectedId" /></div>
                 </div>
               </div>
               <div class="ui-modal-foot">

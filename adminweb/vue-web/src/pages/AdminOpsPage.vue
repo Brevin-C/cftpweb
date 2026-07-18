@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from "vue"
 import { ChevronRight, Inbox, Loader2, RefreshCw, Search, TriangleAlert, X } from "lucide-vue-next"
 import { toast } from "vue-sonner"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate } from "@/lib/display"
@@ -521,6 +522,20 @@ function ensureOptionFilterDefaults(module = activeModule.value) {
 function clearFilterInput(key: string) {
   if (!activeFilters.value[key]) return
   activeFilters.value[key] = ""
+  void loadList(true)
+}
+
+// P7：状态维度的下拉筛选升级为 chips 行（点击即查）；其余条件保留输入/下拉形态。
+// 仅拆分渲染形态，仍复用同一份 activeFilters 字段与 loadList 查询，不改请求。
+function isStatusChipFilter(filter: OpsFilter) {
+  return !!filter.options?.length && filter.key.endsWith("status")
+}
+
+const statusChipFilters = computed(() => (activeModule.value.filters || []).filter(isStatusChipFilter))
+const inputFilters = computed(() => (activeModule.value.filters || []).filter((filter) => !isStatusChipFilter(filter)))
+
+function selectStatusChip(key: string, value: string) {
+  activeFilters.value[key] = value
   void loadList(true)
 }
 
@@ -1561,143 +1576,188 @@ void loadList()
     </header>
 
     <div class="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
-      <!-- 模块分组（分段控件 Tabs） -->
-      <section class="ui-card mb-4 p-4 md:p-5">
-        <div class="flex flex-col gap-4">
-          <div v-for="group in moduleGroups" :key="group.key">
-            <p class="mb-1.5 text-xs font-medium text-slate-500">{{ (copy.groups as Record<string, string>)[group.key] }}</p>
-            <div class="ui-tabs flex-wrap" role="tablist">
-              <button
-                v-for="module in group.modules"
-                :key="module.key"
-                class="ui-tab"
-                :class="module.key === activeKey ? 'ui-tab-active' : ''"
-                type="button"
-                role="tab"
-                :aria-selected="module.key === activeKey"
-                @click="activeKey = module.key"
-              >
-                {{ module.label }}
-              </button>
-            </div>
-          </div>
-        </div>
+      <!-- 小屏退化：任务类型下拉选择（lg 以下） -->
+      <section class="ui-card mb-4 p-4 lg:hidden">
+        <select v-model="activeKey" class="ui-input" :aria-label="copy.title">
+          <optgroup v-for="group in moduleGroups" :key="group.key" :label="(copy.groups as Record<string, string>)[group.key]">
+            <option v-for="module in group.modules" :key="module.key" :value="module.key">{{ module.label }}</option>
+          </optgroup>
+        </select>
       </section>
 
-      <!-- 当前模块与筛选 -->
-      <section class="ui-card mb-4 p-4 md:p-5">
+      <div class="lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start lg:gap-4">
+        <!-- 左侧任务类型 rail（lg 起显示，5 组竖向导航） -->
+        <aside class="hidden lg:sticky lg:top-[72px] lg:block">
+          <nav class="ui-card p-3" :aria-label="copy.title">
+            <div v-for="(group, groupIndex) in moduleGroups" :key="group.key" :class="groupIndex > 0 ? 'mt-4' : ''">
+              <p class="px-2.5 pb-1.5 text-xs font-medium text-slate-400">{{ (copy.groups as Record<string, string>)[group.key] }}</p>
+              <div class="grid gap-0.5">
+                <button
+                  v-for="module in group.modules"
+                  :key="module.key"
+                  type="button"
+                  class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors duration-150"
+                  :class="module.key === activeKey ? 'bg-accent-50 font-medium text-accent-700' : 'text-slate-600 hover:bg-slate-900/5 hover:text-slate-900'"
+                  :aria-current="module.key === activeKey ? 'true' : undefined"
+                  :title="module.description"
+                  @click="activeKey = module.key"
+                >
+                  <span class="h-4 w-0.5 shrink-0 rounded-full" :class="module.key === activeKey ? 'bg-accent-600' : 'bg-transparent'" aria-hidden="true" />
+                  <span class="min-w-0 truncate">{{ module.label }}</span>
+                </button>
+              </div>
+            </div>
+          </nav>
+        </aside>
+
         <div class="min-w-0">
-          <h2 class="text-[15px] font-semibold text-ink">{{ activeModule.label }}</h2>
-          <p class="mt-0.5 text-xs text-slate-400">{{ activeModule.description }}</p>
-        </div>
-
-        <div v-if="activeModule.filters?.length" class="mt-4 flex flex-wrap items-end gap-3">
-          <div v-for="filter in activeModule.filters" :key="filter.key" class="grid w-full gap-1.5 sm:w-[200px] 2xl:w-[220px]">
-            <span class="ui-label">{{ filter.label }}</span>
-            <select
-              v-if="filter.options?.length"
-              v-model="activeFilters[filter.key]"
-              class="ui-input"
-              @change="loadList(true)"
-            >
-              <option v-for="option in filter.options" :key="option.value || 'all'" :value="option.value">{{ option.label }}</option>
-            </select>
-            <div v-else class="relative">
-              <input
-                v-model="activeFilters[filter.key]"
-                class="ui-input pr-9"
-                :type="filter.inputType || 'text'"
-                :placeholder="filter.placeholder || ''"
-                @keyup.enter="loadList(true)"
-              />
-              <button
-                v-if="activeFilters[filter.key]"
-                class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
-                type="button"
-                :aria-label="copy.clearInput"
-                :title="copy.clearInput"
-                @click="clearFilterInput(filter.key)"
-              >
-                <X class="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-          <button class="ui-btn ui-btn-primary w-full sm:w-auto" type="button" @click="loadList(true)">
-            <Search class="h-4 w-4" />
-            {{ copy.search }}
-          </button>
-        </div>
-      </section>
-
-      <!-- 记录列表 -->
-      <section class="ui-card overflow-hidden">
-        <div class="border-b border-slate-100 px-4 py-4 md:px-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- 当前模块与筛选 -->
+          <section class="ui-card mb-4 p-4 md:p-5">
             <div class="min-w-0">
-              <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
-              <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
+              <h2 class="text-[15px] font-semibold text-ink">{{ activeModule.label }}</h2>
+              <p class="mt-0.5 text-xs text-slate-400">{{ activeModule.description }}</p>
             </div>
-            <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.total(total) }}</span>
-          </div>
-        </div>
 
-        <div v-if="missingRequiredFilters.length" class="ui-empty">
-          <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-            <TriangleAlert class="h-5 w-5" />
-          </div>
-          <p class="text-sm font-medium text-amber-700">{{ copy.requiredPrefix }} {{ missingRequiredFilterLabels.join(", ") }}</p>
-        </div>
-        <div v-else-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
-          <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
-          {{ copy.loading }}
-        </div>
-        <div v-else-if="!items.length" class="ui-empty">
-          <div class="ui-empty-icon">
-            <Inbox class="h-5 w-5" />
-          </div>
-          <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
-        </div>
-        <div v-else>
-          <div class="grid grid-cols-[minmax(0,1fr)_96px] gap-3 border-b border-slate-200/70 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500 md:grid-cols-[minmax(0,1fr)_112px] md:gap-4 md:px-5">
-            <span>{{ copy.record }}</span>
-            <span class="text-right">{{ copy.operation }}</span>
-          </div>
-          <button
-            v-for="item in items"
-            :key="getItemID(item) || stringify(item)"
-            class="grid w-full gap-3 border-b border-slate-100 px-4 py-4 text-left transition-colors duration-150 last:border-b-0 hover:bg-slate-50 md:grid-cols-[minmax(0,1fr)_112px] md:items-center md:gap-4 md:px-5"
-            :class="getItemID(item) === getItemID(selected) ? 'bg-accent-50/60' : ''"
-            type="button"
-            @click="openItem(item)"
-          >
-            <span class="min-w-0">
-              <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span class="min-w-0 break-words text-sm font-medium text-ink">{{ getTitle(item) }}</span>
-                <span v-if="getItemStatusLabel(item)" class="ui-badge shrink-0" :class="opsStatusBadgeClass(getItemStatusRaw(item))">
-                  {{ getItemStatusLabel(item) }}
+            <template v-if="activeModule.filters?.length">
+              <!-- P7：状态筛选 chips 行，点击即查 -->
+              <div v-if="statusChipFilters.length" class="mt-4 space-y-2.5">
+                <div v-for="filter in statusChipFilters" :key="filter.key" class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+                  <span class="ui-label shrink-0 sm:w-24">{{ filter.label }}</span>
+                  <div class="flex flex-wrap items-center gap-2" role="tablist" :aria-label="filter.label">
+                    <button
+                      v-for="option in filter.options || []"
+                      :key="option.value || 'all'"
+                      type="button"
+                      role="tab"
+                      :aria-selected="(activeFilters[filter.key] || '') === option.value"
+                      class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+                      :class="(activeFilters[filter.key] || '') === option.value
+                        ? 'bg-accent-600 text-white shadow-sm'
+                        : 'bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300'"
+                      :disabled="loading"
+                      @click="selectStatusChip(filter.key, option.value)"
+                    >
+                      {{ option.label }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 低频条件：输入 / 下拉 -->
+              <div class="mt-4 flex flex-wrap items-end gap-3">
+                <div v-for="filter in inputFilters" :key="filter.key" class="grid w-full gap-1.5 sm:w-[200px] 2xl:w-[220px]">
+                  <span class="ui-label">{{ filter.label }}</span>
+                  <select
+                    v-if="filter.options?.length"
+                    v-model="activeFilters[filter.key]"
+                    class="ui-input"
+                    @change="loadList(true)"
+                  >
+                    <option v-for="option in filter.options" :key="option.value || 'all'" :value="option.value">{{ option.label }}</option>
+                  </select>
+                  <div v-else class="relative">
+                    <input
+                      v-model="activeFilters[filter.key]"
+                      class="ui-input pr-9"
+                      :type="filter.inputType || 'text'"
+                      :placeholder="filter.placeholder || ''"
+                      @keyup.enter="loadList(true)"
+                    />
+                    <button
+                      v-if="activeFilters[filter.key]"
+                      class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700"
+                      type="button"
+                      :aria-label="copy.clearInput"
+                      :title="copy.clearInput"
+                      @click="clearFilterInput(filter.key)"
+                    >
+                      <X class="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <button class="ui-btn ui-btn-primary w-full sm:w-auto" type="button" @click="loadList(true)">
+                  <Search class="h-4 w-4" />
+                  {{ copy.search }}
+                </button>
+              </div>
+            </template>
+          </section>
+
+          <!-- 记录列表 -->
+          <section class="ui-card overflow-hidden">
+            <div class="border-b border-slate-100 px-4 py-4 md:px-5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
+                  <p class="mt-0.5 text-xs text-slate-400">{{ copy.listDescription }}</p>
+                </div>
+                <span class="tnum shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{{ copy.total(total) }}</span>
+              </div>
+            </div>
+
+            <div v-if="missingRequiredFilters.length" class="ui-empty">
+              <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                <TriangleAlert class="h-5 w-5" />
+              </div>
+              <p class="text-sm font-medium text-amber-700">{{ copy.requiredPrefix }} {{ missingRequiredFilterLabels.join(", ") }}</p>
+            </div>
+            <div v-else-if="loading" class="flex items-center justify-center gap-2 px-4 py-12 text-sm text-slate-400">
+              <Loader2 class="h-4 w-4 animate-spin text-accent-500" />
+              {{ copy.loading }}
+            </div>
+            <div v-else-if="!items.length" class="ui-empty">
+              <div class="ui-empty-icon">
+                <Inbox class="h-5 w-5" />
+              </div>
+              <p class="text-sm font-medium text-slate-600">{{ copy.empty }}</p>
+              <p class="text-xs text-slate-400">{{ activeModule.description }}</p>
+            </div>
+            <div v-else>
+              <div class="grid grid-cols-[minmax(0,1fr)_96px] gap-3 border-b border-slate-200/70 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500 md:grid-cols-[minmax(0,1fr)_112px] md:gap-4 md:px-5">
+                <span>{{ copy.record }}</span>
+                <span class="text-right">{{ copy.operation }}</span>
+              </div>
+              <div
+                v-for="item in items"
+                :key="getItemID(item) || stringify(item)"
+                class="grid w-full cursor-pointer gap-3 border-b border-slate-100 px-4 py-4 text-left transition-colors duration-150 last:border-b-0 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/60 md:grid-cols-[minmax(0,1fr)_112px] md:items-center md:gap-4 md:px-5"
+                :class="getItemID(item) === getItemID(selected) ? 'bg-accent-50/60' : ''"
+                role="button"
+                tabindex="0"
+                @click="openItem(item)"
+                @keydown.enter.prevent="openItem(item)"
+                @keydown.space.prevent="openItem(item)"
+              >
+                <span class="min-w-0">
+                  <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span class="min-w-0 break-words text-sm font-medium text-ink">{{ getTitle(item) }}</span>
+                    <span v-if="getItemStatusLabel(item)" class="ui-badge shrink-0" :class="opsStatusBadgeClass(getItemStatusRaw(item))">
+                      {{ getItemStatusLabel(item) }}
+                    </span>
+                  </span>
+                  <span class="mt-1 block"><UlidChip :value="getItemID(item)" /></span>
+                  <span class="tnum mt-0.5 block break-words text-xs text-slate-500">{{ getSubtitle(item) || "-" }}</span>
                 </span>
-              </span>
-              <span class="tnum mt-0.5 block break-all text-xs text-slate-400">{{ getItemID(item) || "-" }}</span>
-              <span class="tnum mt-0.5 block break-words text-xs text-slate-500">{{ getSubtitle(item) || "-" }}</span>
-            </span>
-            <span class="inline-flex items-center justify-center gap-1 rounded-lg bg-slate-50 px-3 py-2 text-[13px] font-medium text-accent-700 ring-1 ring-slate-900/5 md:justify-self-end md:bg-transparent md:px-0 md:py-0 md:ring-0">
-              {{ copy.viewDetail }}
-              <ChevronRight class="h-3.5 w-3.5" />
-            </span>
-          </button>
-        </div>
+                <span class="inline-flex items-center justify-center gap-1 rounded-lg bg-slate-50 px-3 py-2 text-[13px] font-medium text-accent-700 ring-1 ring-slate-900/5 md:justify-self-end md:bg-transparent md:px-0 md:py-0 md:ring-0">
+                  {{ copy.viewDetail }}
+                  <ChevronRight class="h-3.5 w-3.5" />
+                </span>
+              </div>
+            </div>
 
-        <div class="flex items-center justify-end gap-3 border-t border-slate-100 px-4 py-3 md:px-5">
-          <div class="flex w-full items-center gap-2 md:w-auto">
-            <button class="ui-page-btn flex-1 md:flex-none" type="button" :disabled="page <= 1 && offset <= 0" @click="previousPage">
-              {{ copy.previous }}
-            </button>
-            <button class="ui-page-btn flex-1 md:flex-none" type="button" :disabled="items.length < pageSize" @click="nextPage">
-              {{ copy.next }}
-            </button>
-          </div>
+            <div class="flex items-center justify-end gap-3 border-t border-slate-100 px-4 py-3 md:px-5">
+              <div class="flex w-full items-center gap-2 md:w-auto">
+                <button class="ui-page-btn flex-1 md:flex-none" type="button" :disabled="page <= 1 && offset <= 0" @click="previousPage">
+                  {{ copy.previous }}
+                </button>
+                <button class="ui-page-btn flex-1 md:flex-none" type="button" :disabled="items.length < pageSize" @click="nextPage">
+                  {{ copy.next }}
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
 
     <Teleport to="body">
@@ -1708,7 +1768,7 @@ void loadList()
               <div class="ui-modal-head">
                 <div class="min-w-0">
                   <h2 class="text-[15px] font-semibold text-ink">{{ copy.detailTitle }}</h2>
-                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ getItemID(selected) || "-" }}</p>
+                  <div class="mt-1"><UlidChip :value="getItemID(selected)" /></div>
                 </div>
                 <button
                   class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { FileText, Loader2, Plus, RefreshCw, Save, X } from "lucide-vue-next"
+import { ChevronRight, Eye, FileText, Loader2, Plus, RefreshCw, Save, X } from "lucide-vue-next"
 import { computed, onMounted, ref } from "vue"
 import { toast } from "vue-sonner"
 import ReadonlyField from "@/components/ReadonlyField.vue"
+import RowMenu from "@/components/RowMenu.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { apiErrorMessage } from "@/lib/apiErrorMessage"
 import { apiClient } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
@@ -120,6 +122,15 @@ async function openTemplate(template: JsonRecord, nextMode: Exclude<Mode, "creat
 
 function openTemplateDetail(template: JsonRecord) {
   void openTemplate(template, "detail")
+}
+
+// P6：行操作收敛为 编辑(主) + ⋯ 更多（查看详情）；仅用页面既有函数
+const rowMenuItems = computed(() => [
+  { key: "detail", label: copy.value.viewDetails, icon: Eye },
+])
+
+function onRowMenuSelect(template: JsonRecord, key: string) {
+  if (key === "detail") openTemplateDetail(template)
 }
 
 function openTemplateEditor(template: JsonRecord) {
@@ -249,13 +260,21 @@ onMounted(load)
               <article
                 v-for="template in templates"
                 :key="`m-${templateUlid(template)}`"
-                class="px-4 py-4"
+                class="cursor-pointer px-4 py-4 transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/60"
                 :class="templateUlid(selected) === templateUlid(template) ? 'bg-accent-50/60' : ''"
+                role="button"
+                tabindex="0"
+                @click="openTemplateDetail(template)"
+                @keydown.enter.prevent="openTemplateDetail(template)"
+                @keydown.space.prevent="openTemplateDetail(template)"
               >
-                <div class="min-w-0">
-                  <div class="break-words text-sm font-medium text-ink">{{ templateName(template) }}</div>
-                  <div class="mt-0.5 line-clamp-1 text-xs text-slate-500">{{ template.description || copy.noDescription }}</div>
-                  <div class="tnum mt-0.5 break-all text-xs text-slate-400">ID: {{ templateUlid(template) || "-" }}</div>
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="break-words text-sm font-medium text-ink">{{ templateName(template) }}</div>
+                    <div class="mt-0.5 line-clamp-1 text-xs text-slate-500">{{ template.description || copy.noDescription }}</div>
+                    <div class="mt-1"><UlidChip :value="templateUlid(template)" /></div>
+                  </div>
+                  <ChevronRight class="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-300" />
                 </div>
                 <div class="mt-3 divide-y divide-slate-100 text-sm">
                   <div class="flex items-start justify-between gap-3 py-2">
@@ -267,13 +286,11 @@ onMounted(load)
                     <span class="tnum text-right text-slate-700">{{ formatDate(String(template.created_at || "")) }}</span>
                   </div>
                 </div>
-                <div class="mt-3 grid grid-cols-2 gap-2">
-                  <button class="ui-btn ui-btn-secondary" type="button" @click="openTemplateDetail(template)">
-                    {{ copy.viewDetails }}
-                  </button>
-                  <button class="ui-btn ui-btn-secondary" type="button" @click="openTemplateEditor(template)">
+                <div class="mt-3 flex items-center gap-1.5">
+                  <button class="ui-btn ui-btn-secondary flex-1" type="button" @click.stop="openTemplateEditor(template)">
                     {{ copy.edit }}
                   </button>
+                  <RowMenu :items="rowMenuItems" @select="(key) => onRowMenuSelect(template, key)" />
                 </div>
               </article>
             </div>
@@ -294,24 +311,28 @@ onMounted(load)
                 <tr
                   v-for="template in templates"
                   :key="templateUlid(template)"
-                  class="transition-colors duration-150 hover:bg-slate-50"
+                  class="cursor-pointer transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/60"
                   :class="templateUlid(selected) === templateUlid(template) ? 'bg-accent-50/60' : ''"
+                  role="button"
+                  tabindex="0"
+                  @click="openTemplateDetail(template)"
+                  @keydown.enter.prevent="openTemplateDetail(template)"
+                  @keydown.space.prevent="openTemplateDetail(template)"
                 >
                   <td class="ui-td">
                     <div class="break-words font-medium text-ink">{{ templateName(template) }}</div>
                     <div class="mt-0.5 line-clamp-1 text-xs text-slate-500">{{ template.description || copy.noDescription }}</div>
-                    <div class="tnum mt-0.5 break-all text-xs text-slate-400">ID: {{ templateUlid(template) || "-" }}</div>
+                    <div class="mt-1"><UlidChip :value="templateUlid(template)" /></div>
                   </td>
                   <td class="ui-td tnum w-24 whitespace-nowrap text-slate-600">v{{ template.version || 1 }}</td>
                   <td class="ui-td tnum w-40 whitespace-nowrap text-slate-600">{{ formatDate(String(template.created_at || "")) }}</td>
                   <td class="ui-td w-44 whitespace-nowrap text-right">
-                    <div class="inline-flex items-center gap-1">
-                      <button class="ui-btn ui-btn-ghost h-8 px-2.5" type="button" @click="openTemplateDetail(template)">
-                        {{ copy.viewDetails }}
-                      </button>
-                      <button class="ui-btn ui-btn-ghost h-8 px-2.5" type="button" @click="openTemplateEditor(template)">
+                    <div class="inline-flex items-center gap-1.5">
+                      <button class="ui-btn ui-btn-secondary h-8 px-2.5" type="button" @click.stop="openTemplateEditor(template)">
                         {{ copy.edit }}
                       </button>
+                      <RowMenu :items="rowMenuItems" @select="(key) => onRowMenuSelect(template, key)" />
+                      <ChevronRight class="h-3.5 w-3.5 text-slate-300" />
                     </div>
                   </td>
                 </tr>
@@ -333,7 +354,8 @@ onMounted(load)
                   <h3 class="break-words text-[15px] font-semibold text-ink">
                     {{ mode === "create" ? copy.newTemplate : mode === "edit" ? copy.editTitle : copy.detailTitle }}
                   </h3>
-                  <p class="tnum mt-0.5 break-all text-xs text-slate-400">{{ mode === "create" ? copy.createDescription : templateUlid(selected) }}</p>
+                  <p v-if="mode === 'create'" class="mt-0.5 break-all text-xs text-slate-400">{{ copy.createDescription }}</p>
+                  <div v-else class="mt-1"><UlidChip :value="templateUlid(selected)" /></div>
                 </div>
                 <button
                   class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50"

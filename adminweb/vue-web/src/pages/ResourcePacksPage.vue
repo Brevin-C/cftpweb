@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { Inbox, Info, Loader2, Plus, RefreshCw, Save, Trash2, X, UploadCloud } from "lucide-vue-next"
-import { computed, onMounted, ref, watch } from "vue"
+import { ArrowDownToLine, ArrowUpRight, ArrowUpToLine, ChevronDown, ChevronRight, CopyPlus, CornerDownRight, Eye, Inbox, Info, Loader2, Plus, RefreshCw, Save, Trash2, X, UploadCloud } from "lucide-vue-next"
+import { computed, onMounted, ref, watch, type Component } from "vue"
+import { RouterLink } from "vue-router"
 import { toast } from "vue-sonner"
+import RowMenu from "@/components/RowMenu.vue"
+import UlidChip from "@/components/UlidChip.vue"
 import { ApiError, apiClient } from "@/lib/apiClient"
 import { formatDate, type JsonRecord } from "@/lib/display"
 import { useAdminLanguage } from "@/lib/language"
+import { groupByLineage, lineageStem, type LineageGroup } from "@/lib/versionGroup"
 
 const pageSize = 10
 
@@ -24,6 +28,7 @@ const currentPage = ref(1)
 let detailRequestId = 0
 const { t } = useAdminLanguage()
 const copy = computed(() => t.value.resourcePacksAdmin)
+const common = computed(() => t.value.common)
 
 const uploadingThumbnail = ref(false)
 const thumbnailFileInput = ref<HTMLInputElement | null>(null)
@@ -96,6 +101,57 @@ function canDeletePack(pack: JsonRecord | null) {
   return !!pack && !packStatusKey(pack).includes("DEPRECATED")
 }
 
+function isDeprecatedPack(pack: JsonRecord | null) {
+  return packStatusKey(pack).includes("DEPRECATED")
+}
+
+// P4 版本族分组：纯前端 computed，不改任何请求；展开状态本地 ref。
+const expandedStems = ref<Set<string>>(new Set())
+const packGroups = computed(() => groupByLineage(packs.value, lineageNameOf))
+
+function lineageNameOf(pack: JsonRecord) {
+  const raw = String(pack?.title || "").trim()
+  return raw || packId(pack)
+}
+
+function packGroupTitle(group: LineageGroup<JsonRecord>) {
+  return lineageStem(packTitle(group.primary)) || packTitle(group.primary)
+}
+
+function toggleStem(stem: string) {
+  const next = new Set(expandedStems.value)
+  if (next.has(stem)) next.delete(stem)
+  else next.add(stem)
+  expandedStems.value = next
+}
+
+type PackRowMenuItem = { key: string; label: string; icon?: Component; danger?: boolean; disabled?: boolean }
+
+function packRowMenuItems(pack: JsonRecord): PackRowMenuItem[] {
+  const items: PackRowMenuItem[] = [
+    { key: "detail", label: copy.value.viewDetails, icon: Eye },
+    { key: "clone", label: copy.value.copyPack, icon: CopyPlus, disabled: saving.value },
+  ]
+  if (canPublishPack(pack)) items.push({ key: "publish", label: copy.value.publishPack, icon: ArrowUpToLine, disabled: saving.value })
+  if (canRevertPack(pack)) items.push({ key: "revert", label: copy.value.revertPack, icon: ArrowDownToLine, disabled: saving.value })
+  items.push({ key: "delete", label: copy.value.deletePack, icon: Trash2, danger: true, disabled: saving.value || !canDeletePack(pack) })
+  return items
+}
+
+function onPackMenuSelect(pack: JsonRecord, key: string) {
+  if (key === "detail") openPackDetail(pack)
+  else if (key === "clone") void duplicatePack(pack)
+  else if (key === "publish") void runPackAction(pack, "publish")
+  else if (key === "revert") void runPackAction(pack, "revert-to-draft")
+  else if (key === "delete") requestDeletePack(pack)
+}
+
+function onPackRowKeydown(event: KeyboardEvent, pack: JsonRecord) {
+  if (event.target !== event.currentTarget) return
+  event.preventDefault()
+  openPackDetail(pack)
+}
+
 function fillForm(pack: JsonRecord | null) {
   form.value = {
     pack_id: String(pack?.pack_id || ""),
@@ -107,9 +163,9 @@ function fillForm(pack: JsonRecord | null) {
     status: String(pack?.status || (mode.value === "create" ? "Draft" : "Active")),
     version: Number(pack?.version || 0),
     icon: String(pack?.icon || ""),
-      category: String(pack?.category || (mode.value === "create" ? "public" : "")),
-      created_at: String(pack?.created_at || ""),
-      updated_at: String(pack?.updated_at || ""),
+    category: String(pack?.category || (mode.value === "create" ? "public" : "")),
+    created_at: String(pack?.created_at || ""),
+    updated_at: String(pack?.updated_at || ""),
   }
 }
 
@@ -536,53 +592,117 @@ onMounted(load)
           <p class="text-xs text-slate-400">{{ copy.listDescription }}</p>
         </div>
         <div v-else>
-          <div class="hidden grid-cols-[minmax(0,1fr)_84px_110px_330px] gap-4 border-b border-slate-200/70 bg-slate-50 px-5 py-3 text-xs font-medium text-slate-500 lg:grid">
+          <div class="hidden grid-cols-[minmax(0,1fr)_84px_110px_170px] gap-4 border-b border-slate-200/70 bg-slate-50 px-5 py-3 text-xs font-medium text-slate-500 lg:grid">
             <span>{{ copy.columns.pack }}</span>
             <span>{{ copy.columns.version }}</span>
             <span class="text-center">{{ copy.columns.status }}</span>
             <span class="text-right">{{ copy.columns.action }}</span>
           </div>
           <div class="divide-y divide-slate-100">
-            <div
-              v-for="pack in packs"
-              :key="packId(pack)"
-              class="w-full px-4 py-4 text-left transition-colors duration-150 hover:bg-slate-50 lg:grid lg:grid-cols-[minmax(0,1fr)_84px_110px_330px] lg:items-center lg:gap-4 lg:px-5"
-              :class="packId(selected) === packId(pack) ? 'bg-accent-50/60' : ''"
-            >
-              <div class="min-w-0">
-                <div class="break-words text-sm font-medium text-ink lg:truncate">{{ packTitle(pack) }}</div>
-                <div class="mt-0.5 line-clamp-1 text-xs text-slate-400">{{ pack.description || "-" }}</div>
-                <div class="tnum mt-1 break-all text-xs text-slate-400 lg:truncate">{{ copy.fields.idPrefix }}{{ pack.pack_id }}</div>
+            <template v-for="group in packGroups" :key="packId(group.primary) || group.stem">
+              <!-- 版本族主行 -->
+              <div
+                role="button"
+                tabindex="0"
+                class="w-full cursor-pointer px-4 py-4 text-left outline-none transition-colors duration-150 hover:bg-slate-50 focus-visible:bg-slate-50 lg:grid lg:grid-cols-[minmax(0,1fr)_84px_110px_170px] lg:items-center lg:gap-4 lg:px-5"
+                :class="packId(selected) === packId(group.primary) ? 'bg-accent-50/60' : ''"
+                @click="openPackDetail(group.primary)"
+                @keydown.enter="onPackRowKeydown($event, group.primary)"
+                @keydown.space="onPackRowKeydown($event, group.primary)"
+              >
+                <div class="min-w-0" :class="isDeprecatedPack(group.primary) ? 'opacity-60' : ''">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="break-words text-sm font-medium text-ink" :title="packTitle(group.primary)">{{ packGroupTitle(group) }}</span>
+                    <button
+                      v-if="group.history.length"
+                      type="button"
+                      class="tnum inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-slate-100 px-2 text-xs font-medium text-slate-500 transition-colors duration-150 hover:bg-slate-200 hover:text-slate-700"
+                      :aria-expanded="expandedStems.has(group.stem)"
+                      :title="expandedStems.has(group.stem) ? common.collapse : common.expand"
+                      @click.stop="toggleStem(group.stem)"
+                    >
+                      {{ common.historyVersions }} {{ group.history.length }}
+                      <ChevronDown class="h-3 w-3 transition-transform duration-200" :class="expandedStems.has(group.stem) ? 'rotate-180' : ''" />
+                    </button>
+                  </div>
+                  <div class="mt-0.5 line-clamp-1 text-xs text-slate-400">{{ group.primary.description || "-" }}</div>
+                  <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                    <UlidChip :value="packId(group.primary)" />
+                    <RouterLink
+                      :to="{ path: '/resource-pack-files', query: { pack: packId(group.primary) } }"
+                      class="inline-flex items-center gap-1 text-xs text-slate-700 underline decoration-dashed decoration-slate-300 underline-offset-4 transition-colors duration-150 hover:text-accent-700 hover:decoration-accent-400"
+                      @click.stop
+                    >
+                      {{ common.viewFiles }}
+                      <ArrowUpRight class="h-3.5 w-3.5 text-slate-400" />
+                    </RouterLink>
+                  </div>
+                </div>
+                <div class="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 py-2 lg:mt-0 lg:block lg:border-t-0 lg:py-0" :class="isDeprecatedPack(group.primary) ? 'opacity-60' : ''">
+                  <span class="ui-label lg:hidden">{{ copy.fields.version }}</span>
+                  <span class="tnum text-sm text-slate-600">{{ group.primary.version || 0 }}</span>
+                </div>
+                <div class="flex items-center justify-between gap-3 border-t border-slate-100 py-2 lg:block lg:justify-self-center lg:border-t-0 lg:py-0" :class="isDeprecatedPack(group.primary) ? 'opacity-60' : ''">
+                  <span class="ui-label lg:hidden">{{ copy.columns.status }}</span>
+                  <span class="ui-badge" :class="packStatusClass(group.primary)" :title="String(group.primary.status || '')">{{ packStatusLabel(group.primary) }}</span>
+                </div>
+                <div class="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 lg:mt-0 lg:justify-end lg:border-t-0 lg:pt-0">
+                  <button class="ui-btn ui-btn-secondary px-2.5" type="button" @click.stop="openPackEditor(group.primary)">
+                    {{ copy.editPack }}
+                  </button>
+                  <RowMenu :items="packRowMenuItems(group.primary)" @select="(key) => onPackMenuSelect(group.primary, key)" />
+                  <ChevronRight class="ml-auto h-4 w-4 shrink-0 text-slate-300 lg:ml-0" aria-hidden="true" />
+                </div>
               </div>
-              <div class="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 py-2 lg:mt-0 lg:block lg:border-t-0 lg:py-0">
-                <span class="ui-label lg:hidden">{{ copy.fields.version }}</span>
-                <span class="tnum text-sm text-slate-600">{{ pack.version || 0 }}</span>
-              </div>
-              <div class="flex items-center justify-between gap-3 border-t border-slate-100 py-2 lg:block lg:justify-self-center lg:border-t-0 lg:py-0">
-                <span class="ui-label lg:hidden">{{ copy.columns.status }}</span>
-                <span class="ui-badge" :class="packStatusClass(pack)" :title="String(pack.status || '')">{{ packStatusLabel(pack) }}</span>
-              </div>
-              <div class="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:flex sm:flex-wrap sm:items-center lg:justify-end lg:gap-1 lg:border-t-0 lg:pt-0">
-                <button class="ui-btn ui-btn-ghost px-2.5" type="button" @click="openPackDetail(pack)">
-                  {{ copy.viewDetails }}
-                </button>
-                <button class="ui-btn ui-btn-ghost px-2.5" type="button" @click="openPackEditor(pack)">
-                  {{ copy.editPack }}
-                </button>
-                <button class="ui-btn ui-btn-ghost px-2.5" type="button" :disabled="saving" @click.stop="duplicatePack(pack)">
-                  {{ copy.copyPack }}
-                </button>
-                <button v-if="canPublishPack(pack)" class="ui-btn ui-btn-ghost px-2.5 text-accent-700 hover:bg-accent-50 hover:text-accent-700" type="button" :disabled="saving" @click.stop="runPackAction(pack, 'publish')">
-                  {{ copy.publishPack }}
-                </button>
-                <button v-if="canRevertPack(pack)" class="ui-btn ui-btn-ghost px-2.5" type="button" :disabled="saving" @click.stop="runPackAction(pack, 'revert-to-draft')">
-                  {{ copy.revertPack }}
-                </button>
-                <button v-if="canDeletePack(pack)" class="ui-btn ui-btn-ghost px-2.5 text-red-600 hover:bg-red-50 hover:text-red-700" type="button" @click="requestDeletePack(pack)">
-                  {{ copy.deletePack }}
-                </button>
-              </div>
-            </div>
+              <!-- 历史版本子行：降权显示，保留原有行操作 -->
+              <template v-if="expandedStems.has(group.stem)">
+                <div
+                  v-for="old in group.history"
+                  :key="packId(old)"
+                  role="button"
+                  tabindex="0"
+                  class="w-full cursor-pointer bg-slate-50/60 px-4 py-3 text-left outline-none transition-colors duration-150 hover:bg-slate-100/60 focus-visible:bg-slate-100/60 lg:grid lg:grid-cols-[minmax(0,1fr)_84px_110px_170px] lg:items-center lg:gap-4 lg:px-5"
+                  :class="packId(selected) === packId(old) ? 'bg-accent-50/60' : ''"
+                  @click="openPackDetail(old)"
+                  @keydown.enter="onPackRowKeydown($event, old)"
+                  @keydown.space="onPackRowKeydown($event, old)"
+                >
+                  <div class="min-w-0 lg:pl-2">
+                    <div class="flex flex-wrap items-center gap-2" :class="isDeprecatedPack(old) ? 'opacity-60' : ''">
+                      <CornerDownRight class="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden="true" />
+                      <span class="break-words text-sm text-slate-500">{{ packTitle(old) }}</span>
+                      <span v-if="isDeprecatedPack(old)" class="text-xs text-slate-400">{{ common.deprecatedMuted }}</span>
+                    </div>
+                    <div class="mt-1 flex flex-wrap items-center gap-2 pl-5">
+                      <UlidChip :value="packId(old)" />
+                      <RouterLink
+                        :to="{ path: '/resource-pack-files', query: { pack: packId(old) } }"
+                        class="inline-flex items-center gap-1 text-xs text-slate-700 underline decoration-dashed decoration-slate-300 underline-offset-4 transition-colors duration-150 hover:text-accent-700 hover:decoration-accent-400"
+                        @click.stop
+                      >
+                        {{ common.viewFiles }}
+                        <ArrowUpRight class="h-3.5 w-3.5 text-slate-400" />
+                      </RouterLink>
+                    </div>
+                  </div>
+                  <div class="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 py-2 lg:mt-0 lg:block lg:border-t-0 lg:py-0" :class="isDeprecatedPack(old) ? 'opacity-60' : ''">
+                    <span class="ui-label lg:hidden">{{ copy.fields.version }}</span>
+                    <span class="tnum text-xs text-slate-500">{{ old.version || 0 }}</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-3 border-t border-slate-100 py-2 lg:block lg:justify-self-center lg:border-t-0 lg:py-0" :class="isDeprecatedPack(old) ? 'opacity-60' : ''">
+                    <span class="ui-label lg:hidden">{{ copy.columns.status }}</span>
+                    <span class="ui-badge" :class="packStatusClass(old)" :title="String(old.status || '')">{{ packStatusLabel(old) }}</span>
+                  </div>
+                  <div class="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 lg:mt-0 lg:justify-end lg:border-t-0 lg:pt-0">
+                    <button class="ui-btn ui-btn-secondary px-2.5" type="button" @click.stop="openPackEditor(old)">
+                      {{ copy.editPack }}
+                    </button>
+                    <RowMenu :items="packRowMenuItems(old)" @select="(key) => onPackMenuSelect(old, key)" />
+                    <ChevronRight class="ml-auto h-4 w-4 shrink-0 text-slate-300 lg:ml-0" aria-hidden="true" />
+                  </div>
+                </div>
+              </template>
+            </template>
           </div>
         </div>
 
@@ -611,79 +731,89 @@ onMounted(load)
                   {{ copy.detailLoading }}
                 </p>
               </div>
-              <button class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700" type="button" :aria-label="copy.close" @click="closePackDetail">
-                <X class="h-4 w-4" />
-              </button>
+              <div class="flex shrink-0 items-center gap-2">
+                <RouterLink
+                  v-if="mode === 'detail' && form.pack_id"
+                  :to="{ path: '/resource-pack-files', query: { pack: form.pack_id } }"
+                  class="ui-btn ui-btn-secondary px-2.5 sm:px-3.5"
+                >
+                  <ArrowUpRight class="h-4 w-4" />
+                  <span class="hidden sm:inline">{{ common.viewFiles }}</span>
+                </RouterLink>
+                <button class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700" type="button" :aria-label="copy.close" @click="closePackDetail">
+                  <X class="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div class="ui-modal-body space-y-5">
               <template v-if="mode === 'detail'">
                 <section>
                   <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.basic }}</h4>
-                  <div class="grid gap-4 md:grid-cols-2">
-                    <div class="grid gap-1.5">
-                      <span class="ui-label">{{ copy.fields.title }}</span>
-                      <div class="min-h-9 break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ form.title || "-" }}</div>
+                  <dl class="grid gap-x-6 gap-y-4 md:grid-cols-2">
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.title }}</dt>
+                      <dd class="mt-1 break-words text-sm text-slate-700">{{ form.title || "-" }}</dd>
                     </div>
-                    <div class="grid gap-1.5">
-                      <span class="ui-label">{{ copy.fields.category }}</span>
-                      <div class="min-h-9 break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ form.category || "-" }}</div>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.status }}</dt>
+                      <dd class="mt-1">
+                        <span class="ui-badge" :class="packStatusClass(form)" :title="String(form.status || '')">{{ packStatusLabel(form) }}</span>
+                      </dd>
                     </div>
-                    <div class="grid gap-1.5">
-                      <span class="ui-label">{{ copy.fields.icon }}</span>
-                      <div class="min-h-9 break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ form.icon || "-" }}</div>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.category }}</dt>
+                      <dd class="mt-1 break-words text-sm text-slate-700">{{ form.category || "-" }}</dd>
                     </div>
-                    <div class="grid gap-1.5 md:col-span-2">
-                      <span class="ui-label">{{ copy.fields.description }}</span>
-                      <div class="min-h-20 whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3 py-2 text-sm leading-6 text-slate-700 ring-1 ring-slate-900/5">{{ form.description || "-" }}</div>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.icon }}</dt>
+                      <dd class="mt-1 break-words text-sm text-slate-700">{{ form.icon || "-" }}</dd>
                     </div>
-                  </div>
+                    <div class="md:col-span-2">
+                      <dt class="ui-label">{{ copy.fields.description }}</dt>
+                      <dd class="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{{ form.description || "-" }}</dd>
+                    </div>
+                  </dl>
                 </section>
 
                 <section class="border-t border-slate-100 pt-5">
                   <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.pathThumbnail }}</h4>
-                  <div class="grid gap-4 md:grid-cols-2">
-                    <div class="grid gap-1.5">
-                      <span class="ui-label">{{ copy.fields.respath }}</span>
-                      <div class="tnum min-h-20 whitespace-pre-wrap break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs leading-5 text-slate-600 ring-1 ring-slate-900/5">{{ form.respath || "-" }}</div>
+                  <dl class="grid gap-x-6 gap-y-4 md:grid-cols-2">
+                    <div class="min-w-0">
+                      <dt class="ui-label">{{ copy.fields.respath }}</dt>
+                      <dd class="mt-1"><UlidChip :value="form.respath" :truncate="false" /></dd>
                     </div>
-                    <div class="grid gap-1.5">
-                      <span class="ui-label">{{ copy.fields.thumbnailObjectKey }}</span>
-                      <div class="tnum min-h-20 whitespace-pre-wrap break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs leading-5 text-slate-600 ring-1 ring-slate-900/5">{{ form.thumbnail_object_key || "-" }}</div>
+                    <div class="min-w-0">
+                      <dt class="ui-label">{{ copy.fields.thumbnailObjectKey }}</dt>
+                      <dd class="mt-1"><UlidChip :value="form.thumbnail_object_key" :truncate="false" /></dd>
                     </div>
-                    <div class="grid gap-1.5 md:col-span-2">
-                      <span class="ui-label">{{ copy.fields.thumbnailFileHash }}</span>
-                      <div class="tnum min-h-20 whitespace-pre-wrap break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs leading-5 text-slate-600 ring-1 ring-slate-900/5">{{ form.thumbnail_file_hash || "-" }}</div>
+                    <div class="min-w-0 md:col-span-2">
+                      <dt class="ui-label">{{ copy.fields.thumbnailFileHash }}</dt>
+                      <dd class="mt-1"><UlidChip :value="form.thumbnail_file_hash" :truncate="false" /></dd>
                     </div>
-                  </div>
+                  </dl>
                 </section>
 
                 <section class="border-t border-slate-100 pt-5">
                   <h4 class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.system }}</h4>
-                  <div class="grid gap-4 md:grid-cols-3">
-                    <div class="grid gap-1.5">
-                      <span class="ui-label">{{ copy.fields.packId }}</span>
-                      <div class="tnum min-h-9 break-all rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ form.pack_id || "-" }}</div>
+                  <dl class="grid gap-x-6 gap-y-4 md:grid-cols-3">
+                    <div class="min-w-0">
+                      <dt class="ui-label">{{ copy.fields.packId }}</dt>
+                      <dd class="mt-1"><UlidChip :value="form.pack_id" /></dd>
                     </div>
-                    <div class="grid gap-1.5">
-                      <span class="ui-label">{{ copy.fields.status }}</span>
-                      <div class="flex min-h-9 items-center rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-900/5">
-                        <span class="ui-badge" :class="packStatusClass(form)" :title="String(form.status || '')">{{ packStatusLabel(form) }}</span>
-                      </div>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.version }}</dt>
+                      <dd class="tnum mt-1 text-sm text-slate-700">{{ form.version || 0 }}</dd>
                     </div>
-                    <div class="grid gap-1.5">
-                      <span class="ui-label">{{ copy.fields.version }}</span>
-                      <div class="tnum min-h-9 break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ form.version || 0 }}</div>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.createdAt }}</dt>
+                      <dd class="tnum mt-1 text-sm text-slate-700">{{ formatDate(form.created_at) || "-" }}</dd>
                     </div>
-                    <div class="grid gap-1.5">
-                      <span class="ui-label">{{ copy.fields.createdAt }}</span>
-                      <div class="tnum min-h-9 break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ formatDate(form.created_at) || "-" }}</div>
+                    <div>
+                      <dt class="ui-label">{{ copy.fields.updatedAt }}</dt>
+                      <dd class="tnum mt-1 text-sm text-slate-700">{{ formatDate(form.updated_at) || "-" }}</dd>
                     </div>
-                    <div class="grid gap-1.5">
-                      <span class="ui-label">{{ copy.fields.updatedAt }}</span>
-                      <div class="tnum min-h-9 break-words rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ formatDate(form.updated_at) || "-" }}</div>
-                    </div>
-                  </div>
+                  </dl>
                 </section>
               </template>
 
@@ -757,7 +887,7 @@ onMounted(load)
                         <button type="button" class="ui-btn ui-btn-secondary sm:shrink-0" :disabled="uploadingThumbnail || !form.pack_id" @click="thumbnailFileInput?.click()">
                           <Loader2 v-if="uploadingThumbnail" class="h-4 w-4 animate-spin" />
                           <UploadCloud v-else class="h-4 w-4" />
-                          {{ uploadingThumbnail ? (copy as any).uploading : (copy as any).uploadThumbnail }}
+                          {{ uploadingThumbnail ? copy.uploading : copy.uploadThumbnail }}
                         </button>
                       </div>
                     </label>
@@ -781,7 +911,7 @@ onMounted(load)
                   <div class="grid gap-4 md:grid-cols-3">
                     <div v-if="mode !== 'create'" class="grid gap-1.5">
                       <span class="ui-label">{{ copy.fields.packId }}</span>
-                      <div class="tnum min-h-9 break-all rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-900/5">{{ form.pack_id || "-" }}</div>
+                      <div class="flex min-h-9 items-center"><UlidChip :value="form.pack_id" /></div>
                     </div>
                     <div class="grid gap-1.5">
                       <span class="ui-label">{{ copy.fields.status }}</span>
@@ -839,7 +969,7 @@ onMounted(load)
                 </div>
                 <div class="mt-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-900/5">
                   <div class="break-words text-sm font-medium text-ink">{{ packTitle(selected) }}</div>
-                  <div class="tnum mt-1 break-all text-xs text-slate-400">{{ packId(selected) }}</div>
+                  <div class="mt-1"><UlidChip :value="packId(selected)" /></div>
                 </div>
               </div>
               <div class="ui-modal-foot">
