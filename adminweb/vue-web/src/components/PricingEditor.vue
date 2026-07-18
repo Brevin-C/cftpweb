@@ -311,19 +311,19 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
 
 <template>
   <div class="grid gap-5">
-    <section class="rounded-2xl bg-primary-50 p-4">
+    <section class="rounded-[14px] bg-primary-50 p-4">
       <h4 class="text-sm font-semibold text-primary-700">{{ copy.title }}</h4>
       <p class="mt-1 text-sm leading-6 text-slate-600">{{ copy.stripePairHint }}</p>
     </section>
 
-    <section class="rounded-2xl border border-edge bg-white p-4">
+    <section class="rounded-[14px] border border-edge bg-surface p-4">
       <label class="grid gap-1.5">
         <span class="ui-label">{{ copy.packageCoupon }}</span>
         <input v-model="state.package_coupon" class="ui-input" :placeholder="copy.packageCouponPlaceholder" />
       </label>
     </section>
 
-    <section class="rounded-2xl border border-edge bg-white p-4">
+    <section class="rounded-[14px] border border-edge bg-surface p-4">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
         <div>
           <h4 class="text-base font-semibold text-ink">{{ copy.unitsTitle }}</h4>
@@ -335,12 +335,12 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
         </button>
       </div>
 
-      <div v-if="!state.units.length" class="rounded-[10px] border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
+      <div v-if="!state.units.length" class="rounded-[10px] border border-dashed border-edge p-4 text-center text-sm text-slate-500">
         {{ copy.emptyUnits }}
       </div>
 
       <div v-else class="grid gap-4">
-        <div v-for="(unit, index) in state.units" :key="unit.key" class="rounded-2xl bg-slate-50 p-4">
+        <div v-for="(unit, index) in state.units" :key="unit.key" class="rounded-[14px] bg-paper-sunk p-4">
           <div class="mb-4 flex items-center justify-between gap-3">
             <label class="grid flex-1 gap-1.5">
               <span class="ui-label">{{ copy.unitId }}</span>
@@ -350,13 +350,13 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
               </select>
               <input v-else v-model="unit.unit_id" class="ui-input tnum font-mono text-xs" :placeholder="copy.unitIdPlaceholder" />
             </label>
-            <button type="button" class="mt-[26px] inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" :aria-label="copy.delete" @click="state.units.splice(index, 1)">
+            <button type="button" class="mt-[26px] inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-danger-50 hover:text-danger-600" :aria-label="copy.delete" @click="state.units.splice(index, 1)">
               <Trash2 class="h-4 w-4" />
             </button>
           </div>
 
           <div class="grid gap-3 xl:grid-cols-3">
-            <div v-for="priceType in (['access', 'retake', 'exemption'] as const)" :key="priceType" class="rounded-[10px] border border-edge bg-white p-3">
+            <div v-for="priceType in (['access', 'retake', 'exemption'] as const)" :key="priceType" class="rounded-[10px] border border-edge bg-surface p-3">
               <div class="mb-3 text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy[priceType] }}</div>
               <label class="grid gap-1.5">
                 <span class="text-xs font-medium text-slate-500">{{ copy.productId }}</span>
@@ -372,7 +372,7 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
       </div>
     </section>
 
-    <section class="rounded-2xl border border-edge bg-white p-4">
+    <section class="rounded-[14px] border border-edge bg-surface p-4">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
         <div>
           <h4 class="text-base font-semibold text-ink">{{ copy.membershipsTitle }}</h4>
@@ -384,11 +384,11 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
         </button>
       </div>
 
-      <div v-if="!state.memberships.length" class="rounded-[10px] border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
+      <div v-if="!state.memberships.length" class="rounded-[10px] border border-dashed border-edge p-4 text-center text-sm text-slate-500">
         {{ membershipOptions.length ? copy.emptyMemberships : copy.noLinkedMembership }}
       </div>
 
-      <div v-for="(membership, index) in state.memberships" v-else :key="membership.key" class="rounded-2xl bg-slate-50 p-4">
+      <div v-for="(membership, index) in state.memberships" v-else :key="membership.key" class="rounded-[14px] bg-paper-sunk p-4">
         <div class="grid gap-4 lg:grid-cols-2">
           <label class="grid gap-1.5">
             <span class="ui-label">{{ copy.membershipId }}</span>
@@ -415,7 +415,7 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
           </label>
         </div>
         <div class="mt-4 flex justify-end">
-          <button type="button" class="inline-flex h-8 items-center gap-2 rounded-lg px-3 text-sm font-medium text-red-600 transition-colors hover:bg-red-50" @click="state.memberships.splice(index, 1)">
+          <button type="button" class="inline-flex h-8 items-center gap-2 rounded-lg px-3 text-sm font-medium text-danger-600 transition-colors hover:bg-danger-50" @click="state.memberships.splice(index, 1)">
             <Trash2 class="h-4 w-4" />
             {{ copy.delete }}
           </button>
@@ -423,7 +423,7 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
       </div>
     </section>
 
-    <section class="rounded-2xl border border-edge bg-white p-4">
+    <section class="rounded-[14px] border border-edge bg-surface p-4">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
         <div>
           <h4 class="text-base font-semibold text-ink">{{ copy.qualReviewsTitle }}</h4>
@@ -435,12 +435,12 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
         </button>
       </div>
 
-      <div v-if="!state.qual_reviews.length" class="rounded-[10px] border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
+      <div v-if="!state.qual_reviews.length" class="rounded-[10px] border border-dashed border-edge p-4 text-center text-sm text-slate-500">
         {{ copy.emptyQualReviews }}
       </div>
 
       <div v-else class="grid gap-3">
-        <div v-for="(review, index) in state.qual_reviews" :key="review.key" class="grid gap-3 rounded-2xl bg-slate-50 p-4 lg:grid-cols-[1fr_1fr_1fr_auto]">
+        <div v-for="(review, index) in state.qual_reviews" :key="review.key" class="grid gap-3 rounded-[14px] bg-paper-sunk p-4 lg:grid-cols-[1fr_1fr_1fr_auto]">
           <label class="grid gap-1.5">
             <span class="ui-label">{{ copy.qualId }}</span>
             <input v-model="review.qual_id" class="ui-input tnum font-mono text-xs" :placeholder="copy.qualIdPlaceholder" />
@@ -453,18 +453,18 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
             <span class="ui-label">{{ copy.priceId }}</span>
             <input v-model="review.stripe_price_id" class="ui-input tnum font-mono text-xs" placeholder="price_..." />
           </label>
-          <button type="button" class="mt-[26px] inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" :aria-label="copy.delete" @click="state.qual_reviews.splice(index, 1)">
+          <button type="button" class="mt-[26px] inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-danger-50 hover:text-danger-600" :aria-label="copy.delete" @click="state.qual_reviews.splice(index, 1)">
             <Trash2 class="h-4 w-4" />
           </button>
         </div>
       </div>
     </section>
 
-    <section class="rounded-2xl bg-amber-50 p-4">
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 pb-3">
+    <section class="rounded-[14px] bg-warning-50 p-4">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-warning-200 pb-3">
         <div>
-          <h4 class="text-base font-semibold text-amber-700">{{ copy.unlocksTitle }}</h4>
-          <p class="mt-1 text-xs leading-5 text-amber-700">{{ copy.unlocksHint }}</p>
+          <h4 class="text-base font-semibold text-warning-700">{{ copy.unlocksTitle }}</h4>
+          <p class="mt-1 text-xs leading-5 text-warning-700">{{ copy.unlocksHint }}</p>
         </div>
         <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" :disabled="!availableUnlockOptions.length" @click="addUnlock">
           <Plus class="h-4 w-4 text-slate-400" />
@@ -472,12 +472,12 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
         </button>
       </div>
 
-      <div v-if="!state.unlocks.length" class="rounded-[10px] border border-dashed border-amber-200 bg-white/70 p-4 text-center text-sm text-amber-700">
+      <div v-if="!state.unlocks.length" class="rounded-[10px] border border-dashed border-warning-200 bg-surface/70 p-4 text-center text-sm text-warning-700">
         {{ pipelineOptions.length ? copy.emptyUnlocks : copy.noLinkedPipeline }}
       </div>
 
       <div v-else class="grid gap-3">
-        <div v-for="(unlock, index) in state.unlocks" :key="unlock.key" class="grid gap-3 rounded-2xl bg-white p-4 lg:grid-cols-[1fr_1fr_1fr_auto]">
+        <div v-for="(unlock, index) in state.unlocks" :key="unlock.key" class="grid gap-3 rounded-[14px] bg-surface p-4 lg:grid-cols-[1fr_1fr_1fr_auto]">
           <label class="grid gap-1.5">
             <span class="ui-label">{{ copy.targetId }}</span>
             <select v-model="unlock.target_id" class="ui-input">
@@ -493,7 +493,7 @@ function unlockOptionDisabled(optionId: string, currentKey: number) {
             <span class="ui-label">{{ copy.priceId }}</span>
             <input v-model="unlock.stripe_price_id" class="ui-input tnum font-mono text-xs" placeholder="price_..." />
           </label>
-          <button type="button" class="mt-[26px] inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" :aria-label="copy.delete" @click="state.unlocks.splice(index, 1)">
+          <button type="button" class="mt-[26px] inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-danger-50 hover:text-danger-600" :aria-label="copy.delete" @click="state.unlocks.splice(index, 1)">
             <Trash2 class="h-4 w-4" />
           </button>
         </div>

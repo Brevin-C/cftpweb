@@ -99,9 +99,9 @@ function packStatusLabel(pack: JsonRecord | null) {
 
 function packStatusClass(pack: JsonRecord | null) {
   const status = packStatusKey(pack)
-  if (status.includes("DRAFT")) return "bg-amber-50 text-amber-700"
+  if (status.includes("DRAFT")) return "bg-warning-50 text-warning-700"
   if (status.includes("DEPRECATED")) return "bg-slate-100 text-slate-600"
-  if (status.includes("ACTIVE") || status.includes("PUBLISHED")) return "bg-emerald-50 text-emerald-700"
+  if (status.includes("ACTIVE") || status.includes("PUBLISHED")) return "bg-success-50 text-success-700"
   return "bg-slate-100 text-slate-600"
 }
 
@@ -607,7 +607,7 @@ onMounted(load)
       </div>
 
       <div v-else>
-        <div class="hidden grid-cols-[minmax(0,1fr)_84px_120px_190px] gap-6 border-b border-edge bg-slate-50/60 px-4 py-3 text-xs font-medium uppercase tracking-wider text-slate-400 lg:grid">
+        <div class="hidden grid-cols-[minmax(0,1fr)_84px_120px_190px] gap-6 border-b border-edge bg-paper-sunk px-4 py-3 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 lg:grid">
           <span>{{ copy.columns.pack }}</span>
           <span>{{ copy.columns.version }}</span>
           <span class="text-center">{{ copy.columns.status }}</span>
@@ -617,7 +617,7 @@ onMounted(load)
           <template v-for="group in lineageGroups" :key="groupKey(group)">
             <div
               class="ui-table-row grid w-full cursor-pointer gap-3 px-4 py-4 text-left lg:grid-cols-[minmax(0,1fr)_84px_120px_190px] lg:items-center lg:gap-6 lg:py-3.5"
-              :class="packId(selected) === packId(group.primary) ? 'bg-primary-50/60' : ''"
+              :class="packId(selected) === packId(group.primary) ? 'bg-brass-50/60' : ''"
               role="button"
               tabindex="0"
               @click="openPackDetail(group.primary)"
@@ -637,7 +637,7 @@ onMounted(load)
                   >
                     <History class="h-3 w-3" />
                     {{ group.history.length }}
-                    <ChevronDown class="h-3 w-3 transition-transform duration-150" :class="expandedStems[groupKey(group)] ? 'rotate-180' : ''" />
+                    <ChevronDown class="h-3 w-3 transition-transform duration-200" :class="expandedStems[groupKey(group)] ? 'rotate-180' : ''" />
                   </button>
                 </div>
                 <div class="mt-0.5 line-clamp-1 text-sm text-slate-500">{{ group.primary.description || "-" }}</div>
@@ -679,14 +679,14 @@ onMounted(load)
                 v-for="old in group.history"
                 :key="packId(old)"
                 class="ui-table-row grid w-full cursor-pointer gap-3 px-4 py-3 text-left lg:grid-cols-[minmax(0,1fr)_84px_120px_190px] lg:items-center lg:gap-6 lg:py-2.5"
-                :class="packId(selected) === packId(old) ? 'bg-primary-50/60' : 'bg-slate-50/60'"
+                :class="packId(selected) === packId(old) ? 'bg-brass-50/60' : 'bg-paper-sunk/60'"
                 role="button"
                 tabindex="0"
                 @click="openPackDetail(old)"
                 @keydown.enter.self.prevent="openPackDetail(old)"
                 @keydown.space.self.prevent="openPackDetail(old)"
               >
-                <div class="min-w-0 border-l-2 border-slate-200 pl-3">
+                <div class="min-w-0 border-l-2 border-edge pl-3">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="break-words text-sm text-slate-500">{{ packTitle(old) }}</span>
                     <span v-if="isDeprecatedPack(old)" class="ui-badge bg-slate-100 text-slate-500">{{ t.common.deprecatedMuted }}</span>
@@ -834,7 +834,7 @@ onMounted(load)
                   <div class="mb-3 text-sm font-semibold text-ink">{{ copy.sections.basic }}</div>
                   <div class="grid gap-4 md:grid-cols-2">
                     <label class="grid content-start gap-1.5">
-                      <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.title }}</span>
+                      <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.title }}</span>
                       <input v-model="form.title" class="ui-input" :placeholder="copy.placeholders.title" required />
                     </label>
                     <label class="grid content-start gap-1.5">
@@ -842,7 +842,7 @@ onMounted(load)
                         {{ copy.fields.category }}
                         <span class="group relative inline-flex cursor-help rounded-full text-slate-400 outline-none transition-colors hover:text-slate-600 focus-visible:text-slate-600 focus-visible:ring-4 focus-visible:ring-primary-500/20" tabindex="0" :aria-label="copy.categoryHint">
                           <Info class="h-4 w-4" aria-hidden="true" />
-                          <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100">
+                          <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-[9px] bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-[0_8px_24px_-8px_rgb(32_32_27/0.35)] transition-opacity group-hover:opacity-100 group-focus:opacity-100">
                             {{ copy.categoryHint }}
                           </span>
                         </span>
@@ -854,7 +854,7 @@ onMounted(load)
                         {{ copy.fields.icon }}
                         <span class="group relative inline-flex cursor-help rounded-full text-slate-400 outline-none transition-colors hover:text-slate-600 focus-visible:text-slate-600 focus-visible:ring-4 focus-visible:ring-primary-500/20" tabindex="0" :aria-label="copy.iconHint">
                           <Info class="h-4 w-4" aria-hidden="true" />
-                          <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100">
+                          <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-[9px] bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-[0_8px_24px_-8px_rgb(32_32_27/0.35)] transition-opacity group-hover:opacity-100 group-focus:opacity-100">
                             {{ copy.iconHint }}
                           </span>
                         </span>
@@ -873,10 +873,10 @@ onMounted(load)
                   <div class="grid gap-4 md:grid-cols-2">
                     <label class="grid content-start gap-1.5">
                       <span class="ui-label flex items-center gap-1.5">
-                        <span><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.respath }}</span>
+                        <span><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.respath }}</span>
                         <span class="group relative inline-flex cursor-help rounded-full text-slate-400 outline-none transition-colors hover:text-slate-600 focus-visible:text-slate-600 focus-visible:ring-4 focus-visible:ring-primary-500/20" tabindex="0" :aria-label="copy.respathHint">
                           <Info class="h-4 w-4" aria-hidden="true" />
-                          <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100">
+                          <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-[9px] bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-[0_8px_24px_-8px_rgb(32_32_27/0.35)] transition-opacity group-hover:opacity-100 group-focus:opacity-100">
                             {{ copy.respathHint }}
                           </span>
                         </span>
@@ -888,7 +888,7 @@ onMounted(load)
                         {{ copy.fields.thumbnailObjectKey }}
                         <span class="group relative inline-flex cursor-help rounded-full text-slate-400 outline-none transition-colors hover:text-slate-600 focus-visible:text-slate-600 focus-visible:ring-4 focus-visible:ring-primary-500/20" tabindex="0" :aria-label="copy.objectKeyHint">
                           <Info class="h-4 w-4" aria-hidden="true" />
-                          <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100">
+                          <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-[9px] bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-[0_8px_24px_-8px_rgb(32_32_27/0.35)] transition-opacity group-hover:opacity-100 group-focus:opacity-100">
                             {{ copy.objectKeyHint }}
                           </span>
                         </span>
@@ -908,7 +908,7 @@ onMounted(load)
                         {{ copy.fields.thumbnailFileHash }}
                         <span class="group relative inline-flex cursor-help rounded-full text-slate-400 outline-none transition-colors hover:text-slate-600 focus-visible:text-slate-600 focus-visible:ring-4 focus-visible:ring-primary-500/20" tabindex="0" :aria-label="copy.fileHashHint">
                           <Info class="h-4 w-4" aria-hidden="true" />
-                          <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100">
+                          <span role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-[9px] bg-slate-900 px-3 py-2 text-xs font-medium leading-5 text-white opacity-0 shadow-[0_8px_24px_-8px_rgb(32_32_27/0.35)] transition-opacity group-hover:opacity-100 group-focus:opacity-100">
                             {{ copy.fileHashHint }}
                           </span>
                         </span>
@@ -971,7 +971,7 @@ onMounted(load)
             </div>
             <div class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
               <p class="text-sm text-slate-600">{{ copy.deleteConfirmDescription }}</p>
-              <div class="mt-4 rounded-[10px] bg-slate-50 p-4">
+              <div class="mt-4 rounded-[10px] border border-hairline bg-paper-sunk p-4">
                 <div class="break-words text-sm font-semibold text-ink">{{ packTitle(selected) }}</div>
                 <div class="mt-1.5"><UlidChip :value="packId(selected)" :truncate="false" /></div>
               </div>
@@ -993,11 +993,11 @@ onMounted(load)
 .readonly-field {
   min-height: 2.5rem;
   width: 100%;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: #f8fafc;
+  border: 1px solid var(--color-edge);
+  border-radius: 9px;
+  background: var(--color-paper-sunk);
   padding: 0.5rem 0.75rem;
-  color: #475569;
+  color: var(--color-body);
   font-size: 0.875rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -1024,22 +1024,22 @@ onMounted(load)
 .ui-textarea {
   min-height: 6rem;
   width: 100%;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: #ffffff;
+  border: 1px solid var(--color-edge);
+  border-radius: 9px;
+  background: var(--color-surface);
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
-  color: #0f172a;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  color: var(--color-ink);
+  transition: border-color 200ms cubic-bezier(0.2, 0.6, 0.2, 1), box-shadow 200ms cubic-bezier(0.2, 0.6, 0.2, 1);
 }
 
 .ui-textarea::placeholder {
-  color: #94a3b8;
+  color: var(--color-slate-400);
 }
 
 .ui-textarea:focus {
-  border-color: #a5b4fc;
+  border-color: var(--color-primary-400);
   outline: none;
-  box-shadow: 0 0 0 4px rgb(99 102 241 / 0.1);
+  box-shadow: 0 0 0 2px rgb(46 92 100 / 0.12);
 }
 </style>

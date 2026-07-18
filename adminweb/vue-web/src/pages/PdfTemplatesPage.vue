@@ -35,7 +35,7 @@ const selectedFields = computed(() => {
   const entries = Object.entries(selected.value || {}).filter(([key]) => !hiddenRawFieldKeys.has(key))
   return Object.fromEntries(entries)
 })
-const previewHtml = computed(() => form.value.html_template || `<p style="color:#64748b">${copy.value.previewEmpty}</p>`)
+const previewHtml = computed(() => form.value.html_template || `<p style="color:#78715f">${copy.value.previewEmpty}</p>`)
 const readonlyMode = computed(() => mode.value === "detail")
 
 let detailRequestController: AbortController | null = null
@@ -255,7 +255,7 @@ onMounted(load)
     <section class="ui-card mt-6 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-ink">{{ copy.listTitle }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
           <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
         </div>
       </div>
@@ -278,7 +278,7 @@ onMounted(load)
         <p class="ui-empty-title">{{ copy.empty }}</p>
       </div>
       <div v-else>
-        <div class="hidden grid-cols-[minmax(0,1fr)_96px_150px_150px] gap-6 border-b border-edge bg-slate-50/60 px-4 py-3 text-xs font-medium uppercase tracking-wider text-slate-400 lg:grid">
+        <div class="hidden grid-cols-[minmax(0,1fr)_96px_150px_150px] gap-6 border-b border-edge bg-paper-sunk px-4 py-3 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 lg:grid">
           <span>{{ copy.columns.template }}</span>
           <span>{{ copy.columns.version }}</span>
           <span>{{ copy.columns.createdAt }}</span>
@@ -289,7 +289,7 @@ onMounted(load)
             v-for="template in templates"
             :key="templateUlid(template)"
             class="ui-table-row grid w-full cursor-pointer gap-3 px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/20 lg:grid-cols-[minmax(0,1fr)_96px_150px_150px] lg:items-center lg:gap-6"
-            :class="templateUlid(selected) === templateUlid(template) ? 'bg-primary-50/60' : ''"
+            :class="templateUlid(selected) === templateUlid(template) ? 'bg-brass-50/60' : ''"
             role="button"
             tabindex="0"
             :title="copy.viewDetails"
@@ -339,7 +339,7 @@ onMounted(load)
               </button>
             </div>
             <div class="relative min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-              <div v-if="detailLoading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/80 backdrop-blur-[2px]">
+              <div v-if="detailLoading" class="absolute inset-0 z-10 flex items-center justify-center bg-surface/80 backdrop-blur-[2px]">
                 <div class="ui-card flex flex-col items-center gap-3 px-6 py-5 text-sm font-medium text-slate-600">
                   <Loader2 class="h-8 w-8 animate-spin text-primary-600" />
                   {{ copy.loading }}
@@ -354,7 +354,7 @@ onMounted(load)
                   </label>
                   <ReadonlyField v-if="readonlyMode" :label="copy.fields.name" :value="form.name" />
                   <label v-else class="grid gap-1.5">
-                    <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.name }}</span>
+                    <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.name }}</span>
                     <input v-model="form.name" class="ui-input" maxlength="160" required />
                   </label>
                   <ReadonlyField v-if="readonlyMode" :label="copy.fields.description" :value="form.description" />
@@ -364,13 +364,13 @@ onMounted(load)
                   </label>
                   <ReadonlyField v-if="readonlyMode" :label="copy.fields.htmlTemplate" :value="form.html_template" mono min-height="460px" max-height="460px" />
                   <label v-else class="grid gap-1.5">
-                    <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.htmlTemplate }}</span>
+                    <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.htmlTemplate }}</span>
                     <textarea v-model="form.html_template" class="ui-input min-h-80 py-2.5 font-mono leading-6 md:min-h-[460px]" required />
                   </label>
                 </form>
 
                 <div class="space-y-4">
-                  <div v-if="mode === 'detail'" class="rounded-2xl bg-slate-50 p-4">
+                  <div v-if="mode === 'detail'" class="rounded-[14px] bg-paper-sunk p-4">
                     <h3 class="text-sm font-semibold text-ink">{{ copy.rawFields }}</h3>
                     <p class="mt-1 text-sm text-slate-500">{{ copy.rawHint }}</p>
                     <div class="mt-4 grid gap-3">
@@ -384,14 +384,14 @@ onMounted(load)
                       />
                     </div>
                   </div>
-                  <div class="rounded-2xl border border-edge p-4">
+                  <div class="rounded-[14px] border border-edge p-4">
                     <h3 class="text-sm font-semibold text-ink">{{ copy.preview }}</h3>
-                    <iframe class="mt-4 h-80 w-full rounded-[10px] border border-edge bg-white md:h-[520px]" sandbox="allow-same-origin" :srcdoc="previewHtml" />
+                    <iframe class="mt-4 h-80 w-full rounded-[9px] border border-edge bg-surface md:h-[520px]" sandbox="allow-same-origin" :srcdoc="previewHtml" />
                   </div>
                 </div>
               </div>
             </div>
-            <div v-if="!readonlyMode" class="flex shrink-0 flex-col justify-end gap-3 border-t border-hairline bg-white px-4 py-4 sm:flex-row md:px-6">
+            <div v-if="!readonlyMode" class="flex shrink-0 flex-col justify-end gap-3 border-t border-hairline bg-surface px-4 py-4 sm:flex-row md:px-6">
               <button class="ui-btn ui-btn-primary w-full sm:w-auto sm:min-w-[180px]" type="submit" form="pdf-template-form" :disabled="saving || detailLoading">
                 <Loader2 v-if="saving" class="h-4 w-4 animate-spin" />
                 <Save v-else class="h-4 w-4" />

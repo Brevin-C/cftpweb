@@ -165,7 +165,7 @@ onMounted(() => load(1))
         </div>
         <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ copy.totalText(total) }}</span>
       </div>
-      <div class="hidden grid-cols-[minmax(0,1fr)_120px_240px_180px_112px] gap-5 border-b border-edge bg-slate-50/60 px-4 py-3 text-xs font-medium uppercase tracking-wider text-slate-400 md:grid">
+      <div class="ui-table-head hidden grid-cols-[minmax(0,1fr)_120px_240px_180px_112px] gap-5 px-4 py-3 md:grid">
         <span>{{ copy.columns.invoice }}</span>
         <span class="text-right">{{ copy.columns.amount }}</span>
         <span class="text-center">{{ copy.columns.status }}</span>
@@ -202,7 +202,7 @@ onMounted(() => load(1))
           v-for="invoice in invoices"
           :key="invoiceId(invoice)"
           class="ui-table-row flex cursor-pointer flex-col gap-3 px-4 py-4 md:grid md:grid-cols-[minmax(0,1fr)_120px_240px_180px_112px] md:items-center md:gap-5 md:py-3.5"
-          :class="invoiceId(selected) === invoiceId(invoice) ? 'bg-primary-50/60' : ''"
+          :class="invoiceId(selected) === invoiceId(invoice) ? 'bg-brass-50' : ''"
           role="button"
           tabindex="0"
           @click="openInvoice(invoice)"
@@ -232,7 +232,7 @@ onMounted(() => load(1))
           </div>
           <div class="border-t border-hairline pt-3 text-right md:border-0 md:pt-0">
             <button
-              class="inline-flex w-full items-center justify-center gap-1 rounded-[10px] border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-primary-700 transition-colors hover:bg-primary-50 md:w-auto md:border-0 md:bg-transparent md:p-0 md:hover:bg-transparent md:hover:text-primary-600"
+              class="inline-flex w-full items-center justify-center gap-1 rounded-[9px] border border-edge bg-surface px-3 py-2 text-sm font-medium text-primary-700 transition-colors hover:bg-paper-sunk md:w-auto md:border-0 md:bg-transparent md:p-0 md:hover:bg-transparent md:hover:text-primary-600"
               type="button"
               @click.stop="openInvoice(invoice)"
             >
@@ -279,17 +279,17 @@ onMounted(() => load(1))
             </div>
             <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
               <div class="grid gap-4 md:grid-cols-3">
-                <div class="rounded-2xl bg-slate-50 p-4">
+                <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4">
                   <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.order }}</div>
                   <div class="mt-2">
                     <UlidChip :value="orderId(selected)" />
                   </div>
                 </div>
-                <div class="rounded-2xl bg-slate-50 p-4">
+                <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4">
                   <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.amount }}</div>
-                  <div class="tnum mt-2 text-sm font-semibold text-ink">{{ amountText(selected) }}</div>
+                  <div class="tnum mt-2 text-sm font-semibold text-brass-700">{{ amountText(selected) }}</div>
                 </div>
-                <div class="rounded-2xl bg-slate-50 p-4">
+                <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4">
                   <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.status }}</div>
                   <div class="mt-2">
                     <span class="ui-badge" :class="badgeClass(normalizedInvoiceStatus(selected.status))">{{ invoiceStatusLabel(selected.status) }}</span>
@@ -301,9 +301,9 @@ onMounted(() => load(1))
                   <span class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ field.label }}</span>
                   <pre
                     v-if="isStructuredValue(field.value)"
-                    class="tnum max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-slate-50 px-4 py-3 font-mono text-xs leading-5 text-slate-700"
+                    class="tnum max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-[9px] border border-hairline bg-paper-sunk px-4 py-3 font-mono text-xs leading-5 text-slate-700"
                   >{{ jsonText(field.value) }}</pre>
-                  <div v-else-if="isUrlValue(field.value)" class="rounded-[10px] bg-slate-50 px-4 py-3">
+                  <div v-else-if="isUrlValue(field.value)" class="rounded-[9px] border border-hairline bg-paper-sunk px-4 py-3">
                     <a
                       :href="String(field.value)"
                       target="_blank"
@@ -314,10 +314,10 @@ onMounted(() => load(1))
                       <ExternalLink class="h-3.5 w-3.5 shrink-0 text-slate-400" />
                     </a>
                   </div>
-                  <div v-else-if="isIdValue(field.key, field.value)" class="rounded-[10px] bg-slate-50 px-4 py-3">
+                  <div v-else-if="isIdValue(field.key, field.value)" class="rounded-[9px] border border-hairline bg-paper-sunk px-4 py-3">
                     <UlidChip :value="String(field.value ?? '')" />
                   </div>
-                  <div v-else class="tnum break-words rounded-[10px] bg-slate-50 px-4 py-3 text-sm leading-5 text-slate-700">
+                  <div v-else class="tnum break-words rounded-[9px] border border-hairline bg-paper-sunk px-4 py-3 text-sm leading-5 text-slate-700">
                     {{ detailFieldText(field.displayValue) }}
                   </div>
                 </div>

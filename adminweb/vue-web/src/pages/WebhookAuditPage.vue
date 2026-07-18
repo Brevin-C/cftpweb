@@ -310,10 +310,10 @@ onMounted(() => load(1))
           v-for="chip in statusChips"
           :key="chip.value || 'all'"
           type="button"
-          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
           :class="status === chip.value
-            ? 'bg-primary-600 text-white shadow-sm'
-            : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+            ? 'bg-primary-600 text-white'
+            : 'border border-edge bg-surface text-slate-600 hover:border-slate-300 hover:bg-paper-sunk hover:text-slate-900'"
           :aria-pressed="status === chip.value"
           @click="setStatusChip(chip.value)"
         >
@@ -329,7 +329,7 @@ onMounted(() => load(1))
     <section class="ui-card mt-4 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-ink">{{ copy.listTitle }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
           <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
         </div>
         <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ copy.totalText(total) }}</span>
@@ -363,7 +363,7 @@ onMounted(() => load(1))
           v-for="message in messages"
           :key="msgKey(message)"
           class="ui-table-row grid cursor-pointer gap-3 px-4 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/20 md:grid-cols-[minmax(0,1fr)_180px_180px_112px] md:items-center md:gap-5"
-          :class="msgKey(selected || {}) === msgKey(message) ? 'bg-primary-50/60' : ''"
+          :class="msgKey(selected || {}) === msgKey(message) ? 'bg-brass-50' : ''"
           role="button"
           tabindex="0"
           @click="loadDetail(message)"
@@ -422,8 +422,8 @@ onMounted(() => load(1))
           <section class="ui-modal-panel max-w-[1120px]">
             <div class="flex items-start justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
               <div class="flex min-w-0 items-start gap-3">
-                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-primary-50 text-primary-700">
-                  <Webhook class="h-5 w-5" />
+                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-edge text-primary-600">
+                  <Webhook class="h-4 w-4" />
                 </span>
                 <div class="min-w-0">
                   <h2 class="text-base font-semibold text-ink md:text-lg">{{ copy.detailTitle }}</h2>
@@ -457,7 +457,7 @@ onMounted(() => load(1))
               <div class="skeleton h-12 w-3/5" />
             </div>
             <div v-else class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
-              <div class="rounded-2xl bg-primary-50 p-4 md:p-5">
+              <div class="rounded-[14px] border border-primary-100 bg-primary-50/60 p-4 md:p-5">
                 <div class="flex items-center gap-2 text-sm font-medium text-primary-700">
                   <Webhook class="h-4 w-4" />
                   {{ copy.currentWebhook }}
@@ -470,8 +470,8 @@ onMounted(() => load(1))
               </div>
 
               <div class="grid gap-4 md:grid-cols-2">
-                <div v-for="field in summaryFields" :key="field.label" class="rounded-2xl bg-slate-50 p-4">
-                  <span class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ field.label }}</span>
+                <div v-for="field in summaryFields" :key="field.label" class="rounded-[14px] bg-paper-sunk p-4">
+                  <span class="ui-overline text-slate-400">{{ field.label }}</span>
                   <div v-if="field.chip && field.value !== '-'" class="mt-1.5">
                     <UlidChip :value="field.value" :truncate="false" />
                   </div>
@@ -479,12 +479,12 @@ onMounted(() => load(1))
                 </div>
               </div>
 
-              <details class="overflow-hidden rounded-2xl border border-edge">
-                <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-ink transition-colors hover:bg-slate-50">{{ copy.technicalFields }}</summary>
+              <details class="overflow-hidden rounded-[14px] border border-edge">
+                <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-ink transition-colors hover:bg-paper-sunk">{{ copy.technicalFields }}</summary>
                 <div class="border-t border-hairline p-4">
                   <div class="grid gap-4 md:grid-cols-2">
-                    <div v-for="field in detailFields" :key="field.key" class="rounded-2xl bg-slate-50 p-4">
-                      <span class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ field.label }}</span>
+                    <div v-for="field in detailFields" :key="field.key" class="rounded-[14px] bg-paper-sunk p-4">
+                      <span class="ui-overline text-slate-400">{{ field.label }}</span>
                       <div v-if="isUlidValue(field.value)" class="mt-1.5">
                         <UlidChip :value="field.value" :truncate="false" />
                       </div>

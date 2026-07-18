@@ -526,8 +526,8 @@ onMounted(async () => {
               <button class="font-medium text-slate-500 transition-colors hover:text-slate-700" type="button" @click="selectedUserIds = []">{{ copy.send.clear }}</button>
             </div>
           </div>
-          <div class="max-h-[400px] overflow-y-auto rounded-[10px] border border-slate-200 lg:max-h-[560px]">
-            <div class="sticky top-0 z-10 border-b border-hairline bg-white/95 p-2.5 backdrop-blur">
+          <div class="max-h-[400px] overflow-y-auto rounded-[14px] border border-edge lg:max-h-[560px]">
+            <div class="sticky top-0 z-10 border-b border-hairline bg-surface/95 p-2.5 backdrop-blur">
               <div class="relative">
                 <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input v-model="recipientSearch" class="ui-input pl-9 pr-10" :placeholder="t.common.searchCandidate" :aria-label="t.common.searchCandidate" />
@@ -554,8 +554,8 @@ onMounted(async () => {
               <label
                 v-for="user in filteredUsers"
                 :key="userId(user)"
-                class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors"
-                :class="selectedUserIds.includes(userId(user)) ? 'bg-primary-50/60' : 'hover:bg-slate-50'"
+                class="flex cursor-pointer items-center gap-3 rounded-[9px] px-3 py-2 transition-colors duration-200"
+                :class="selectedUserIds.includes(userId(user)) ? 'bg-brass-50/60 text-ink' : 'hover:bg-brass-50/40'"
               >
                 <input v-model="selectedUserIds" class="h-4 w-4 shrink-0 accent-primary-600" type="checkbox" :value="userId(user)" />
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-50 text-xs font-medium text-primary-700" aria-hidden="true">{{ userInitial(user) }}</span>
@@ -603,7 +603,7 @@ onMounted(async () => {
 
           <label class="grid gap-1.5">
             <span class="ui-label">{{ copy.send.payload }}</span>
-            <textarea v-model="payload" class="min-h-52 w-full rounded-[10px] border border-slate-200 bg-white p-3 font-mono text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10" />
+            <textarea v-model="payload" class="min-h-52 w-full rounded-[9px] border border-edge bg-surface p-3 font-mono text-sm text-ink transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12" />
           </label>
 
           <span class="inline-flex w-full sm:w-auto" :title="!selectedUserIds.length ? copy.toasts.recipientsRequired : undefined">
@@ -636,17 +636,17 @@ onMounted(async () => {
           v-for="chip in sentStatusChips"
           :key="`msg-status-${chip.value}`"
           type="button"
-          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/12"
           :class="statusFilter === chip.value
-            ? 'bg-primary-600 text-white shadow-sm'
-            : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+            ? 'bg-primary-600 text-white'
+            : 'border border-edge bg-surface text-slate-600 hover:border-slate-300 hover:bg-paper-sunk hover:text-slate-900'"
           :aria-pressed="statusFilter === chip.value"
           @click="statusFilter = chip.value"
         >
           {{ chip.label }}
         </button>
       </div>
-      <div class="hidden grid-cols-[minmax(0,1fr)_170px_110px_170px_120px] gap-5 border-b border-edge bg-slate-50/60 px-4 py-3 text-xs font-medium uppercase tracking-wider text-slate-400 md:grid">
+      <div class="hidden grid-cols-[minmax(0,1fr)_170px_110px_170px_120px] gap-5 border-b border-edge bg-paper-sunk px-4 py-3 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 md:grid">
         <span>{{ copy.sent.columns.message }}</span>
         <span>{{ copy.sent.columns.user }}</span>
         <span class="text-center">{{ copy.sent.columns.status }}</span>
@@ -670,7 +670,7 @@ onMounted(async () => {
           v-for="message in messages"
           :key="messageId(message)"
           class="ui-table-row flex cursor-pointer flex-col px-4 py-4 md:grid md:grid-cols-[minmax(0,1fr)_170px_110px_170px_120px] md:items-center md:gap-5 md:py-3.5"
-          :class="messageId(selectedMessage) === messageId(message) ? 'bg-primary-50/60' : ''"
+          :class="messageId(selectedMessage) === messageId(message) ? 'bg-brass-50/60' : ''"
           role="button"
           tabindex="0"
           :aria-label="copy.sent.viewDetails"
@@ -732,7 +732,7 @@ onMounted(async () => {
           </button>
         </div>
       </div>
-      <div class="hidden grid-cols-[minmax(0,1fr)_140px_180px_160px] gap-5 border-b border-edge bg-slate-50/60 px-4 py-3 text-xs font-medium uppercase tracking-wider text-slate-400 md:grid">
+      <div class="hidden grid-cols-[minmax(0,1fr)_140px_180px_160px] gap-5 border-b border-edge bg-paper-sunk px-4 py-3 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 md:grid">
         <span>{{ copy.templates.columns.template }}</span>
         <span class="text-center">{{ copy.templates.columns.version }}</span>
         <span class="text-right">{{ copy.templates.columns.updatedAt }}</span>
@@ -754,7 +754,7 @@ onMounted(async () => {
           v-for="template in templates"
           :key="pathOf(template)"
           class="ui-table-row flex cursor-pointer flex-col px-4 py-4 md:grid md:grid-cols-[minmax(0,1fr)_140px_180px_160px] md:items-center md:gap-5 md:py-3.5"
-          :class="pathOf(selectedTemplate) === pathOf(template) ? 'bg-primary-50/60' : ''"
+          :class="pathOf(selectedTemplate) === pathOf(template) ? 'bg-brass-50/60' : ''"
           role="button"
           tabindex="0"
           :aria-label="copy.templates.viewDetails"
@@ -891,24 +891,24 @@ onMounted(async () => {
 
             <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 md:p-6">
               <label class="grid gap-1.5">
-                <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.templates.path }}</span>
+                <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.templates.path }}</span>
                 <input v-model="formPath" class="ui-input" :disabled="!!editingTemplatePath" />
               </label>
               <label class="grid gap-1.5">
-                <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.templates.titleTemplate }}</span>
+                <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.templates.titleTemplate }}</span>
                 <input ref="templateTitleInputRef" v-model="formTitle" class="ui-input" />
               </label>
               <label class="grid gap-1.5">
-                <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.templates.contentTemplate }}</span>
-                <textarea v-model="formContent" class="min-h-56 w-full rounded-[10px] border border-slate-200 bg-white p-3 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10" />
+                <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.templates.contentTemplate }}</span>
+                <textarea v-model="formContent" class="min-h-56 w-full rounded-[9px] border border-edge bg-surface p-3 text-sm text-ink transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12" />
               </label>
               <label class="grid gap-1.5">
                 <span class="ui-label">{{ copy.templates.description }}</span>
-                <textarea v-model="formDescription" class="min-h-24 w-full rounded-[10px] border border-slate-200 bg-white p-3 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10" />
+                <textarea v-model="formDescription" class="min-h-24 w-full rounded-[9px] border border-edge bg-surface p-3 text-sm text-ink transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12" />
               </label>
               <label class="grid gap-1.5">
                 <span class="ui-label">{{ copy.templates.parameterSchema }}</span>
-                <textarea v-model="formParameterSchema" class="min-h-32 w-full rounded-[10px] border border-slate-200 bg-white p-3 font-mono text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10" />
+                <textarea v-model="formParameterSchema" class="min-h-32 w-full rounded-[9px] border border-edge bg-surface p-3 font-mono text-sm text-ink transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12" />
               </label>
             </div>
 

@@ -2,48 +2,119 @@
 @import "tw-animate-css";
 
 /* ------------------------------------------------------------------ */
-/* Aurora design tokens (Tailwind v4 CSS-first config)                 */
+/* Meridian design tokens (Tailwind v4 CSS-first config)               */
+/* "子午" — 编辑级精工：暖象牙纸面 · 深孔雀蓝 · 黄铜点睛 · 发丝线      */
 /* ------------------------------------------------------------------ */
 @theme {
+  /* Typography — 系统字体栈（禁外部字体，部署在中国大陆） */
   --font-sans:
-    "Inter", -apple-system, "SF Pro Text", "Noto Sans SC",
-    "Source Han Sans SC", "Microsoft YaHei", ui-sans-serif, system-ui,
-    sans-serif;
+    -apple-system, "SF Pro Text", "Segoe UI", "Noto Sans SC",
+    "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display:
+    Georgia, "Times New Roman", "Noto Serif SC", "Source Han Serif SC",
+    "Songti SC", STSong, "SimSun", serif;
 
-  /* Brand: Indigo */
-  --color-primary-50: #eef2ff;
-  --color-primary-100: #e0e7ff;
-  --color-primary-200: #c7d2fe;
-  --color-primary-300: #a5b4fc;
-  --color-primary-400: #818cf8;
-  --color-primary-500: #6366f1;
-  --color-primary-600: #4f46e5;
-  --color-primary-700: #4338ca;
+  /* ---------------------------------------------------------------- */
+  /* Warm greige — 覆盖整条 slate 冷灰为暖灰，全站一次性变暖          */
+  /* ---------------------------------------------------------------- */
+  --color-slate-50: #f5f2ec;
+  --color-slate-100: #ede8de;
+  --color-slate-200: #e3ddd0;
+  --color-slate-300: #d0c8b8;
+  --color-slate-400: #a69e8c;
+  --color-slate-500: #78715f;
+  --color-slate-600: #585246;
+  --color-slate-700: #433e34;
+  --color-slate-800: #2b2820;
+  --color-slate-900: #1f1c16;
+  --color-slate-950: #14120d;
 
-  /* Surfaces */
-  --color-canvas: #f7f8fc;
+  /* Brand primary — 深孔雀蓝 petrol（结构/主按钮/激活/focus） */
+  --color-primary-50: #ecf1f1;
+  --color-primary-100: #d6e1e2;
+  --color-primary-200: #b4c9cc;
+  --color-primary-300: #8aa9ad;
+  --color-primary-400: #4f7f85;
+  --color-primary-500: #2e5c64;
+  --color-primary-600: #1e4a54;
+  --color-primary-700: #163a43;
+  --color-primary-800: #102d34;
+  --color-primary-900: #0b2126;
+
+  /* Brass — 唯一"点睛"（金额/关键数值/激活指示条，克制使用） */
+  --color-brass-50: #f7f1e1;
+  --color-brass-100: #efe4c8;
+  --color-brass-200: #e3d2a4;
+  --color-brass-500: #b48f3e;
+  --color-brass-600: #9c7a2e;
+  --color-brass-700: #7c6023;
+
+  /* Semantic — 暖调、去饱和 */
+  --color-success-50: #edf3ed;
+  --color-success-100: #d9e7dc;
+  --color-success-200: #c3d8c6;
+  --color-success-600: #3e6b4f;
+  --color-success-700: #315740;
+  --color-warning-50: #f8f0df;
+  --color-warning-100: #f0e3c4;
+  --color-warning-200: #e8d3a0;
+  --color-warning-600: #97701f;
+  --color-warning-700: #7a5a17;
+  --color-danger-50: #f7ece9;
+  --color-danger-100: #efd8d2;
+  --color-danger-200: #e4c2bb;
+  --color-danger-600: #9e3b34;
+  --color-danger-700: #822f29;
+  --color-info-50: #eaf0f3;
+  --color-info-100: #d3e0e7;
+  --color-info-200: #c0d3dc;
+  --color-info-600: #2e5a72;
+  --color-info-700: #244a5e;
+
+  /* Override Tailwind default palettes referenced directly across the */
+  /* app, so any residual bright color lands in the warm system.       */
+  /* red → danger (砖红) */
+  --color-red-50: #f7ece9;
+  --color-red-100: #efd8d2;
+  --color-red-200: #e4c2bb;
+  --color-red-500: #b24a42;
+  --color-red-600: #9e3b34;
+  --color-red-700: #822f29;
+  /* emerald → success (森绿) */
+  --color-emerald-50: #edf3ed;
+  --color-emerald-100: #d9e7dc;
+  --color-emerald-500: #4e8163;
+  --color-emerald-600: #3e6b4f;
+  --color-emerald-700: #315740;
+  /* amber → warning (琥珀棕) */
+  --color-amber-50: #f8f0df;
+  --color-amber-100: #f0e3c4;
+  --color-amber-500: #b08a2c;
+  --color-amber-600: #97701f;
+  --color-amber-700: #7a5a17;
+  /* sky / blue → info (暖蓝灰) */
+  --color-sky-50: #eaf0f3;
+  --color-sky-100: #d3e0e7;
+  --color-sky-200: #c0d3dc;
+  --color-sky-500: #3e7690;
+  --color-sky-600: #2e5a72;
+  --color-sky-700: #244a5e;
+  --color-blue-50: #eaf0f3;
+  --color-blue-100: #d3e0e7;
+  --color-blue-200: #c0d3dc;
+  --color-blue-500: #3e7690;
+  --color-blue-600: #2e5a72;
+  --color-blue-700: #244a5e;
+
+  /* Surfaces & ink — 暖象牙纸面 */
+  --color-canvas: #faf8f3;
   --color-surface: #ffffff;
-  --color-edge: #e8ecf4;
-  --color-hairline: #eef1f6;
-
-  /* Text */
-  --color-ink: #0f172a;
-  --color-body: #475569;
-  --color-faint: #94a3b8;
-
-  /* Semantic */
-  --color-success-50: #ecfdf5;
-  --color-success-200: #a7f3d0;
-  --color-success-600: #059669;
-  --color-warning-50: #fffbeb;
-  --color-warning-200: #fde68a;
-  --color-warning-600: #d97706;
-  --color-danger-50: #fef2f2;
-  --color-danger-200: #fecaca;
-  --color-danger-600: #dc2626;
-  --color-info-50: #f0f9ff;
-  --color-info-200: #bae6fd;
-  --color-info-600: #0284c7;
+  --color-paper-sunk: #f3efe6;
+  --color-edge: #e4ddce;
+  --color-hairline: #eee9dd;
+  --color-ink: #20201b;
+  --color-body: #585246;
+  --color-faint: #8b8578;
 }
 
 /* ------------------------------------------------------------------ */
@@ -55,6 +126,10 @@
   color: var(--color-ink);
 }
 
+html {
+  background-color: var(--color-canvas);
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -64,6 +139,17 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Paper grain — 极淡噪点纸纹，固定不滚动，提升印刷品质感 */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.022;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 button,
@@ -82,9 +168,9 @@ pre {
   word-break: break-word;
 }
 
-/* Refined thin scrollbars */
+/* Refined thin scrollbars — 暖灰 */
 * {
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--color-slate-300) transparent;
   scrollbar-width: thin;
 }
 
@@ -98,19 +184,19 @@ pre {
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
+  background-color: var(--color-slate-300);
   border-radius: 999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
+  background-color: var(--color-slate-400);
 }
 
-/* Unified focus ring for anything without its own focus recipe */
+/* Unified focus ring — petrol, 2px + offset */
 :where(a, summary, [role="button"], [tabindex]):focus-visible {
   outline: 2px solid var(--color-primary-500);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 7px;
 }
 
 :where(button, input, select, textarea):focus-visible {
@@ -125,20 +211,20 @@ pre {
   font-variant-numeric: tabular-nums;
 }
 
-/* Skeleton shimmer for loading states */
+/* Skeleton shimmer for loading states — warm */
 .skeleton {
   border-radius: 8px;
   background: linear-gradient(
     90deg,
     var(--color-hairline) 25%,
-    #f6f8fb 37%,
+    var(--color-canvas) 37%,
     var(--color-hairline) 63%
   );
   background-size: 400% 100%;
-  animation: aurora-shimmer 1.4s ease infinite;
+  animation: meridian-shimmer 1.4s ease infinite;
 }
 
-@keyframes aurora-shimmer {
+@keyframes meridian-shimmer {
   0% {
     background-position: 100% 0;
   }
@@ -149,13 +235,13 @@ pre {
 
 /* Entrance animation (login / hero moments) */
 .animate-rise {
-  animation: aurora-rise 0.4s ease-out both;
+  animation: meridian-rise 0.44s cubic-bezier(0.2, 0.6, 0.2, 1) both;
 }
 
-@keyframes aurora-rise {
+@keyframes meridian-rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -164,55 +250,55 @@ pre {
 }
 
 /* ------------------------------------------------------------------ */
-/* Vue <Transition> classes                                            */
+/* Vue <Transition> classes — 放缓、更高级                             */
 /* ------------------------------------------------------------------ */
 
-/* Route change: fade + 6px lift, 180ms ease-out */
+/* Route change: fade + 4px lift, 240ms */
 .page-enter-active {
   transition:
-    opacity 180ms ease-out,
-    transform 180ms ease-out;
+    opacity 240ms cubic-bezier(0.2, 0.6, 0.2, 1),
+    transform 240ms cubic-bezier(0.2, 0.6, 0.2, 1);
 }
 
 .page-enter-from {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(4px);
 }
 
 .page-leave-active {
-  transition: opacity 120ms ease-in;
+  transition: opacity 160ms ease-in;
 }
 
 .page-leave-to {
   opacity: 0;
 }
 
-/* Floating menus / popovers: scale + fade, 150ms */
+/* Floating menus / popovers: fade + 4px lift, no scale bounce */
 .menu-enter-active {
   transition:
-    opacity 150ms ease-out,
-    transform 150ms ease-out;
+    opacity 200ms cubic-bezier(0.2, 0.6, 0.2, 1),
+    transform 200ms cubic-bezier(0.2, 0.6, 0.2, 1);
 }
 
 .menu-leave-active {
   transition:
-    opacity 100ms ease-in,
-    transform 100ms ease-in;
+    opacity 140ms ease-in,
+    transform 140ms ease-in;
 }
 
 .menu-enter-from,
 .menu-leave-to {
   opacity: 0;
-  transform: translateY(4px) scale(0.98);
+  transform: translateY(4px);
 }
 
-/* Modal: mask fades, panel scales 0.98 -> 1, 180ms */
+/* Modal: mask fades, panel lifts 4px, 220ms */
 .modal-enter-active {
-  transition: opacity 180ms ease-out;
+  transition: opacity 220ms cubic-bezier(0.2, 0.6, 0.2, 1);
 }
 
 .modal-leave-active {
-  transition: opacity 140ms ease-in;
+  transition: opacity 160ms ease-in;
 }
 
 .modal-enter-from,
@@ -222,17 +308,17 @@ pre {
 
 .modal-enter-active .ui-modal-panel {
   transition:
-    opacity 180ms ease-out,
-    transform 180ms ease-out;
+    opacity 220ms cubic-bezier(0.2, 0.6, 0.2, 1),
+    transform 220ms cubic-bezier(0.2, 0.6, 0.2, 1);
 }
 
 .modal-enter-from .ui-modal-panel {
   opacity: 0;
-  transform: scale(0.98) translateY(4px);
+  transform: translateY(8px);
 }
 
 /* ------------------------------------------------------------------ */
-/* Component recipes                                                   */
+/* Component recipes — .ui-* 类名不变，内部实现升级到 Meridian DNA     */
 /* ------------------------------------------------------------------ */
 @layer components {
   /* Page shell */
@@ -240,25 +326,44 @@ pre {
     @apply mx-auto w-full max-w-[1440px] px-4 py-6 md:px-6 lg:px-8 lg:py-8;
   }
 
+  /* 页面主标题 — 衬线大字，承担版面重量 */
   .ui-page-title {
-    @apply text-2xl font-semibold tracking-tight text-ink;
+    @apply font-display text-[26px] font-medium tracking-tight text-ink md:text-[30px];
   }
 
   .ui-page-subtitle {
-    @apply mt-1 text-sm text-slate-500;
+    @apply mt-1.5 text-sm text-slate-500;
+  }
+
+  /* Overline — 区块标题上方的编辑感微标签 */
+  .ui-overline {
+    @apply text-[11px] font-medium uppercase tracking-[0.14em] text-brass-600;
+  }
+
+  /* 统计大数字 — 衬线 tnum，金额另加 text-brass-700 */
+  .ui-stat-value {
+    @apply font-display text-[30px] leading-none text-ink md:text-[34px];
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 1px 暖发丝线工具（作为独立分隔元素使用：<div class="ui-hairline" />） */
+  .ui-hairline {
+    height: 1px;
+    width: 100%;
+    background-color: var(--color-hairline);
   }
 
   /* Buttons — pair .ui-btn with exactly one variant */
   .ui-btn {
-    @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[9px] px-4 text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.2,0.6,0.2,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:opacity-50;
   }
 
   .ui-btn-primary {
-    @apply bg-primary-600 text-white shadow-sm hover:bg-primary-700 active:scale-[0.98];
+    @apply bg-primary-600 text-white shadow-[0_1px_2px_rgb(32_32_27/0.10)] hover:bg-primary-700;
   }
 
   .ui-btn-secondary {
-    @apply border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98];
+    @apply border border-edge bg-surface text-slate-700 shadow-[0_1px_2px_rgb(32_32_27/0.04)] hover:bg-paper-sunk;
   }
 
   .ui-btn-ghost {
@@ -266,43 +371,43 @@ pre {
   }
 
   .ui-btn-danger {
-    @apply bg-red-600 text-white shadow-sm hover:bg-red-700 active:scale-[0.98] focus-visible:ring-red-500/20;
+    @apply bg-danger-600 text-white shadow-[0_1px_2px_rgb(32_32_27/0.10)] hover:bg-danger-700 focus-visible:ring-danger-600/40;
   }
 
   .ui-btn-sm {
-    @apply h-8 rounded-lg px-3 text-xs;
+    @apply h-8 rounded-[7px] px-3 text-xs;
   }
 
   /* Inputs & selects (also works on <select>) */
   .ui-input {
-    @apply h-10 w-full rounded-[10px] border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-none transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400;
+    @apply h-10 w-full rounded-[9px] border border-edge bg-surface px-3 text-sm text-ink shadow-none transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12 disabled:cursor-not-allowed disabled:bg-paper-sunk disabled:text-slate-400;
   }
 
   .ui-label {
     @apply text-sm font-medium text-slate-600;
   }
 
-  /* Card */
+  /* Card — rounded-[14px] + 发丝线 + 极克制阴影 */
   .ui-card {
-    @apply rounded-2xl border border-edge bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.06)];
+    @apply rounded-[14px] border border-edge bg-surface shadow-[0_1px_2px_rgb(32_32_27/0.05)];
   }
 
   .ui-card-hover {
-    @apply transition-all duration-150 hover:-translate-y-px hover:shadow-[0_1px_2px_rgb(15_23_42/0.06),0_12px_32px_-12px_rgb(15_23_42/0.12)];
+    @apply transition-[transform,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.2,0.6,0.2,1)] hover:-translate-y-px hover:border-slate-300 hover:shadow-[0_2px_6px_rgb(32_32_27/0.07)];
   }
 
-  /* Badges (status pills) */
+  /* Badges (status pills) — 暖调浅底实心文字，无边框 */
   .ui-badge {
     @apply inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium;
   }
 
   /* Table */
   .ui-table-head {
-    @apply border-b border-edge bg-slate-50/60 text-left text-xs font-medium uppercase tracking-wider text-slate-400;
+    @apply border-b border-edge bg-paper-sunk text-left text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400;
   }
 
   .ui-table-row {
-    @apply transition-colors hover:bg-primary-50/40;
+    @apply transition-colors duration-200 hover:bg-brass-50/40;
   }
 
   /* Tabs (underline style) */
@@ -320,23 +425,23 @@ pre {
   }
 
   .ui-modal-panel {
-    @apply flex h-full max-h-none w-full flex-col overflow-hidden rounded-none bg-white shadow-2xl md:h-auto md:max-h-[88vh] md:rounded-2xl;
+    @apply flex h-full max-h-none w-full flex-col overflow-hidden rounded-none bg-surface shadow-[0_24px_60px_-24px_rgb(32_32_27/0.35)] md:h-auto md:max-h-[88vh] md:rounded-[14px];
   }
 
-  /* Empty state */
+  /* Empty state — 编辑化：1px 发丝线细描框 + 细线图标 */
   .ui-empty {
     @apply flex flex-col items-center justify-center gap-1 px-6 py-14 text-center;
   }
 
   .ui-empty-icon {
-    @apply mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400;
+    @apply mb-2 flex h-12 w-12 items-center justify-center rounded-full border border-edge bg-transparent text-slate-400;
   }
 
   .ui-empty-title {
-    @apply text-sm font-medium text-slate-600;
+    @apply text-sm font-medium text-body;
   }
 
   .ui-empty-hint {
-    @apply text-xs text-slate-400;
+    @apply text-xs text-faint;
   }
 }

@@ -43,7 +43,7 @@ const actions = computed(() => [
     desc: copy.value.actions.grant.desc,
     endpoint: "/api/permissions/grant",
     icon: ShieldCheck,
-    tone: "bg-emerald-50 text-emerald-700",
+    tone: "bg-success-50 text-success-700",
     danger: false,
   },
   {
@@ -52,7 +52,7 @@ const actions = computed(() => [
     desc: copy.value.actions.revokeUpload.desc,
     endpoint: "/api/permissions/revoke",
     icon: ShieldOff,
-    tone: "bg-amber-50 text-amber-700",
+    tone: "bg-warning-50 text-warning-700",
     danger: false,
   },
   {
@@ -61,7 +61,7 @@ const actions = computed(() => [
     desc: copy.value.actions.markExpired.desc,
     endpoint: "/api/permissions/mark-expired",
     icon: FileWarning,
-    tone: "bg-amber-50 text-amber-700",
+    tone: "bg-warning-50 text-warning-700",
     danger: false,
   },
   {
@@ -70,7 +70,7 @@ const actions = computed(() => [
     desc: copy.value.actions.revokeCredential.desc,
     endpoint: "/api/permissions/revoke-credential",
     icon: UserX,
-    tone: "bg-red-50 text-red-700",
+    tone: "bg-danger-50 text-danger-700",
     danger: true,
   },
 ])
@@ -203,7 +203,7 @@ onMounted(loadDefinitions)
 
     <!-- Query target -->
     <section class="ui-card mt-6 p-4 md:p-6">
-      <h2 class="text-base font-semibold text-ink">{{ copy.targetTitle }}</h2>
+      <h2 class="text-[15px] font-semibold text-ink">{{ copy.targetTitle }}</h2>
       <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-end">
         <div class="grid gap-1.5">
           <span class="ui-label">{{ copy.candidateUlid }}</span>
@@ -221,7 +221,7 @@ onMounted(loadDefinitions)
     <section class="ui-card mt-4 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-ink">{{ copy.definitionsTitle }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink">{{ copy.definitionsTitle }}</h2>
           <p class="mt-1 text-sm text-slate-500">{{ copy.definitionsDescription }}</p>
         </div>
         <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ definitions.length }}</span>
@@ -243,8 +243,8 @@ onMounted(loadDefinitions)
         <div
           v-for="definition in definitions"
           :key="definitionUlid(definition)"
-          class="grid cursor-pointer gap-4 px-4 py-4 transition-colors hover:bg-primary-50/40 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:px-6"
-          :class="definitionUlid(selectedDefinition) === definitionUlid(definition) ? 'bg-primary-50/60' : ''"
+          class="grid cursor-pointer gap-4 px-4 py-4 transition-colors duration-200 hover:bg-brass-50/40 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:px-6"
+          :class="definitionUlid(selectedDefinition) === definitionUlid(definition) ? 'bg-brass-50/60' : ''"
           role="button"
           tabindex="0"
           :aria-pressed="definitionUlid(selectedDefinition) === definitionUlid(definition)"
@@ -255,7 +255,7 @@ onMounted(loadDefinitions)
           <div class="flex min-w-0 items-start gap-3">
             <span
               class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors"
-              :class="definitionUlid(selectedDefinition) === definitionUlid(definition) ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-300 bg-white text-transparent'"
+              :class="definitionUlid(selectedDefinition) === definitionUlid(definition) ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-300 bg-surface text-transparent'"
               aria-hidden="true"
             >
               <Check class="h-3 w-3" />
@@ -303,10 +303,10 @@ onMounted(loadDefinitions)
             <main class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
               <div class="space-y-6">
                 <!-- Current target -->
-                <section class="rounded-2xl border border-edge p-4 md:p-5">
+                <section class="rounded-[14px] border border-edge p-4 md:p-5">
                   <div class="flex flex-wrap items-start justify-between gap-4">
                     <div class="min-w-0">
-                      <h2 class="text-base font-semibold text-ink">{{ copy.currentTarget }}</h2>
+                      <h2 class="text-[15px] font-semibold text-ink">{{ copy.currentTarget }}</h2>
                       <p class="mt-1 text-sm text-slate-500">{{ copy.currentTargetDescription }}</p>
                     </div>
                     <span v-if="checkResult && resultStatusText" class="ui-badge shrink-0" :class="badgeClass(resultStatusText)">
@@ -314,14 +314,14 @@ onMounted(loadDefinitions)
                     </span>
                   </div>
                   <div class="mt-5 grid gap-4 md:grid-cols-2">
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.candidate }}</div>
+                    <div class="rounded-[14px] bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.candidate }}</div>
                       <div class="mt-2">
                         <UlidChip :value="candidateUlid" />
                       </div>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.credentialDefinition }}</div>
+                    <div class="rounded-[14px] bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.credentialDefinition }}</div>
                       <div class="mt-2 break-all text-sm font-medium text-ink">{{ definitionName(selectedDefinition) }}</div>
                       <div class="mt-1.5">
                         <UlidChip :value="credDefUlid" />
@@ -332,8 +332,8 @@ onMounted(loadDefinitions)
 
                 <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
                   <!-- Check result -->
-                  <div class="rounded-2xl border border-edge p-4 md:p-5">
-                    <h2 class="text-base font-semibold text-ink">{{ copy.resultTitle }}</h2>
+                  <div class="rounded-[14px] border border-edge p-4 md:p-5">
+                    <h2 class="text-[15px] font-semibold text-ink">{{ copy.resultTitle }}</h2>
                     <div v-if="!checkResult" class="ui-empty">
                       <div class="ui-empty-icon">
                         <Search class="h-6 w-6" />
@@ -345,10 +345,10 @@ onMounted(loadDefinitions)
                         <div
                           v-for="(value, key) in resultFields"
                           :key="key"
-                          class="rounded-2xl bg-slate-50 p-4"
+                          class="rounded-[14px] bg-paper-sunk p-4"
                           :class="isStructured(value) ? 'md:col-span-2' : ''"
                         >
-                          <div class="break-all text-xs font-medium uppercase tracking-wider text-slate-400">{{ key }}</div>
+                          <div class="ui-overline break-all text-slate-400">{{ key }}</div>
                           <pre
                             v-if="isStructured(value)"
                             class="tnum mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-5 text-slate-700"
@@ -371,8 +371,8 @@ onMounted(loadDefinitions)
                   </div>
 
                   <!-- Admin actions -->
-                  <aside class="rounded-2xl border border-edge p-4 md:p-5">
-                    <h2 class="text-base font-semibold text-ink">{{ copy.actionTitle }}</h2>
+                  <aside class="rounded-[14px] border border-edge p-4 md:p-5">
+                    <h2 class="text-[15px] font-semibold text-ink">{{ copy.actionTitle }}</h2>
                     <p class="mt-1 text-sm text-slate-500">{{ copy.actionDescription }}</p>
                     <label class="mt-4 grid gap-1.5">
                       <span class="ui-label">{{ copy.reason }}</span>
@@ -382,13 +382,13 @@ onMounted(loadDefinitions)
                       <button
                         v-for="item in normalActions"
                         :key="item.key"
-                        class="w-full rounded-[10px] border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition-all duration-150 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20 disabled:pointer-events-none disabled:opacity-50"
+                        class="w-full rounded-[9px] border border-edge bg-surface px-4 py-3 text-left transition-colors duration-200 hover:bg-paper-sunk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:pointer-events-none disabled:opacity-50"
                         type="button"
                         :disabled="loading || !canCheck"
                         @click="runAction(item)"
                       >
                         <div class="flex items-start gap-3">
-                          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]" :class="item.tone">
+                          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]" :class="item.tone">
                             <Loader2 v-if="activeAction === item.key" class="h-4 w-4 animate-spin" />
                             <component :is="item.icon" v-else class="h-4 w-4" />
                           </span>
@@ -399,7 +399,7 @@ onMounted(loadDefinitions)
                         </div>
                       </button>
                     </div>
-                    <section class="mt-5 rounded-2xl border border-danger-200 bg-danger-50/40 p-4">
+                    <section class="mt-5 rounded-[14px] border border-danger-200 bg-danger-50/40 p-4">
                       <h3 class="flex items-center gap-2 text-sm font-semibold text-danger-600">
                         <TriangleAlert class="h-4 w-4" />
                         {{ t.common.dangerZone }}
@@ -408,13 +408,13 @@ onMounted(loadDefinitions)
                         <button
                           v-for="item in dangerActions"
                           :key="item.key"
-                          class="w-full rounded-[10px] border border-danger-200 bg-white px-4 py-3 text-left shadow-sm transition-all duration-150 hover:border-danger-200 hover:bg-danger-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-danger-600/15 disabled:pointer-events-none disabled:opacity-50"
+                          class="w-full rounded-[9px] border border-danger-200 bg-surface px-4 py-3 text-left transition-colors duration-200 hover:bg-danger-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-600/40 disabled:pointer-events-none disabled:opacity-50"
                           type="button"
                           :disabled="loading || !canCheck"
                           @click="runAction(item)"
                         >
                           <div class="flex items-start gap-3">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]" :class="item.tone">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]" :class="item.tone">
                               <Loader2 v-if="activeAction === item.key" class="h-4 w-4 animate-spin" />
                               <component :is="item.icon" v-else class="h-4 w-4" />
                             </span>

@@ -146,9 +146,9 @@ function summary(record: JsonRecord | null) {
 
 function statusBadgeClass(value: string) {
   const status = value.trim().toUpperCase()
-  if (status.includes("SUCCESS") || status.includes("OK") || status.includes("COMPLETED")) return "bg-emerald-50 text-emerald-700"
-  if (status.includes("FAIL") || status.includes("ERROR") || status.includes("REJECT")) return "bg-red-50 text-red-700"
-  if (status.includes("PENDING") || status.includes("WAIT")) return "bg-amber-50 text-amber-700"
+  if (status.includes("SUCCESS") || status.includes("OK") || status.includes("COMPLETED")) return "bg-success-50 text-success-700"
+  if (status.includes("FAIL") || status.includes("ERROR") || status.includes("REJECT")) return "bg-danger-50 text-danger-700"
+  if (status.includes("PENDING") || status.includes("WAIT")) return "bg-warning-50 text-warning-700"
   return "bg-slate-100 text-slate-600"
 }
 
@@ -284,7 +284,7 @@ onMounted(load)
         >
           <Filter class="h-4 w-4 text-slate-400" />
           {{ t.common.advancedFilters }}
-          <ChevronDown class="h-4 w-4 text-slate-400 transition-transform duration-150" :class="advancedOpen ? 'rotate-180' : ''" />
+          <ChevronDown class="h-4 w-4 text-slate-400 transition-transform duration-200" :class="advancedOpen ? 'rotate-180' : ''" />
         </button>
       </div>
 
@@ -293,10 +293,10 @@ onMounted(load)
           v-for="chip in statusChipValues"
           :key="chip"
           type="button"
-          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
           :class="activeStatusChip === chip
-            ? 'bg-primary-600 text-white shadow-sm'
-            : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+            ? 'bg-primary-600 text-white'
+            : 'border border-edge bg-surface text-slate-600 hover:border-slate-300 hover:bg-paper-sunk hover:text-slate-900'"
           :aria-pressed="activeStatusChip === chip"
           @click="toggleStatusChip(chip)"
         >
@@ -343,7 +343,7 @@ onMounted(load)
     <section class="ui-card mt-4 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-ink">{{ copy.listTitle }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
           <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
         </div>
         <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ copy.totalText(total) }}</span>
@@ -382,7 +382,7 @@ onMounted(load)
             v-for="item in logs"
             :key="auditId(item)"
             class="ui-table-row grid w-full cursor-pointer gap-3 px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/20 md:px-5 lg:grid-cols-[180px_130px_minmax(0,1fr)_180px_120px_24px] lg:items-center lg:gap-4"
-            :class="auditId(item) === auditId(selected) ? 'bg-primary-50/60' : ''"
+            :class="auditId(item) === auditId(selected) ? 'bg-brass-50' : ''"
             role="button"
             tabindex="0"
             @click="openDetail(item)"
@@ -438,22 +438,22 @@ onMounted(load)
             </div>
             <div v-else class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
               <div class="grid gap-4 md:grid-cols-3">
-                <div class="rounded-2xl bg-slate-50 p-4">
-                  <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.summaryCards.service }}</div>
+                <div class="rounded-[14px] bg-paper-sunk p-4">
+                  <div class="ui-overline text-slate-400">{{ copy.summaryCards.service }}</div>
                   <div class="mt-1.5 break-words text-base font-semibold text-ink">{{ fieldText(summary(detail), ["source_service"]) }}</div>
                 </div>
-                <div class="rounded-2xl bg-slate-50 p-4">
-                  <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.summaryCards.action }}</div>
+                <div class="rounded-[14px] bg-paper-sunk p-4">
+                  <div class="ui-overline text-slate-400">{{ copy.summaryCards.action }}</div>
                   <div class="mt-1.5 break-words text-base font-semibold text-ink">{{ fieldText(summary(detail), ["action"]) }}</div>
                 </div>
-                <div class="rounded-2xl bg-slate-50 p-4">
-                  <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.summaryCards.resource }}</div>
+                <div class="rounded-[14px] bg-paper-sunk p-4">
+                  <div class="ui-overline text-slate-400">{{ copy.summaryCards.resource }}</div>
                   <div class="mt-1.5 break-words text-base font-semibold text-ink">{{ fieldText(summary(detail), ["resource_display_name", "resource_id"]) }}</div>
                 </div>
               </div>
 
-              <div class="overflow-hidden rounded-2xl border border-edge">
-                <div class="flex items-center gap-2 border-b border-hairline bg-slate-50/60 px-4 py-3 text-sm font-semibold text-ink">
+              <div class="overflow-hidden rounded-[14px] border border-edge">
+                <div class="flex items-center gap-2 border-b border-hairline bg-paper-sunk px-4 py-3 text-sm font-semibold text-ink">
                   <FileText class="h-4 w-4 text-slate-400" />
                   {{ copy.detailFields }}
                 </div>
@@ -462,11 +462,11 @@ onMounted(load)
                     <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ humanizeKey(key) }}</div>
                     <details v-if="isJsonLike(value)" class="group min-w-0">
                       <summary class="inline-flex cursor-pointer select-none items-center gap-1 text-sm font-medium text-primary-700 transition-colors hover:text-primary-600">
-                        <ChevronRight class="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-90" />
+                        <ChevronRight class="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-90" />
                         <span class="group-open:hidden">{{ t.common.expand }}</span>
                         <span class="hidden group-open:inline">{{ t.common.collapse }}</span>
                       </summary>
-                      <pre class="tnum mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-slate-50 p-3 font-mono text-xs leading-5 text-slate-600">{{ prettyValue(value) }}</pre>
+                      <pre class="tnum mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-[9px] bg-paper-sunk p-3 font-mono text-xs leading-5 text-slate-600">{{ prettyValue(value) }}</pre>
                     </details>
                     <div v-else-if="isUlidValue(value)" class="min-w-0">
                       <UlidChip :value="String(value)" :truncate="false" />

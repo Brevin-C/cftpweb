@@ -1041,12 +1041,12 @@ onMounted(() => {
     <section class="ui-card mt-6 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-ink">{{ copy.listTitle }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
           <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
         </div>
         <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
           <input v-model="categoryFilter" class="ui-input sm:w-64" :placeholder="copy.categoryPlaceholder" />
-          <label class="inline-flex h-10 w-full shrink-0 cursor-pointer items-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 sm:w-auto">
+          <label class="inline-flex h-10 w-full shrink-0 cursor-pointer items-center gap-2 rounded-[9px] border border-edge bg-surface px-3 text-sm font-medium text-slate-600 sm:w-auto">
             <input v-model="onlyCurrent" type="checkbox" class="h-4 w-4 accent-primary-600" />
             {{ copy.onlyCurrent }}
           </label>
@@ -1108,7 +1108,7 @@ onMounted(() => {
                   >
                     <History class="h-3 w-3" />
                     {{ group.history.length }}
-                    <ChevronDown class="h-3 w-3 transition-transform duration-150" :class="expandedGroups[group.key] ? 'rotate-180' : ''" />
+                    <ChevronDown class="h-3 w-3 transition-transform duration-200" :class="expandedGroups[group.key] ? 'rotate-180' : ''" />
                   </button>
                 </div>
                 <div class="mt-0.5 line-clamp-1 text-sm text-slate-500">{{ group.primary.description || copy.noDescription }}</div>
@@ -1131,7 +1131,7 @@ onMounted(() => {
               </div>
               <div class="flex items-center justify-end gap-1 md:justify-self-end">
                 <button
-                  class="inline-flex h-8 items-center justify-center rounded-lg px-3 text-sm font-medium text-primary-700 transition-colors duration-150 hover:bg-primary-50 hover:text-primary-600"
+                  class="inline-flex h-8 items-center justify-center rounded-[9px] px-3 text-sm font-medium text-primary-700 transition-colors duration-200 hover:bg-paper-sunk"
                   type="button"
                   @click.stop="selectPipeline(group.primary)"
                 >
@@ -1144,14 +1144,14 @@ onMounted(() => {
               <div
                 v-for="old in group.history"
                 :key="pipelineUlid(old)"
-                class="ui-table-row flex w-full cursor-pointer flex-col gap-2 bg-slate-50/60 px-4 py-2.5 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20 md:grid md:grid-cols-[minmax(0,1fr)_150px_72px_170px_112px] md:items-center md:gap-4 md:px-6"
+                class="ui-table-row flex w-full cursor-pointer flex-col gap-2 bg-paper-sunk px-4 py-2.5 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20 md:grid md:grid-cols-[minmax(0,1fr)_150px_72px_170px_112px] md:items-center md:gap-4 md:px-6"
                 role="button"
                 tabindex="0"
                 @click="selectPipeline(old)"
                 @keydown.enter.prevent="selectPipeline(old)"
                 @keydown.space.prevent="selectPipeline(old)"
               >
-                <div class="min-w-0 border-l-2 border-slate-200 pl-3">
+                <div class="min-w-0 border-l-2 border-edge pl-3">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="min-w-0 break-words text-sm text-slate-500 md:truncate">{{ pipelineName(old) }}</span>
                     <span v-if="isDeprecatedPipeline(old)" class="ui-badge shrink-0 bg-slate-100 text-slate-500">{{ t.common.deprecatedMuted }}</span>
@@ -1212,7 +1212,7 @@ onMounted(() => {
               <div class="ui-card p-4 md:p-5">
                 <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
                   <div class="min-w-0">
-                    <h2 class="text-base font-semibold text-ink">{{ copy.basicTitle }}</h2>
+                    <h2 class="text-[15px] font-semibold text-ink">{{ copy.basicTitle }}</h2>
                     <p class="mt-1 text-sm text-slate-500">{{ copy.basicDescription }}</p>
                   </div>
                   <div v-if="!creating" class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
@@ -1225,21 +1225,21 @@ onMounted(() => {
                 </div>
                 <div class="grid gap-4 md:grid-cols-2">
                   <label class="grid gap-1.5 md:col-span-2">
-                    <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.fields.name }}</span>
+                    <span class="ui-label"><span class="mr-1 text-danger-600">*</span>{{ copy.fields.name }}</span>
                     <input v-model="form.name" class="ui-input" />
                   </label>
                   <details class="group md:col-span-2">
-                    <summary class="inline-flex cursor-pointer select-none items-center gap-1 rounded-lg text-sm font-medium text-slate-500 transition-colors hover:text-slate-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20">
+                    <summary class="inline-flex cursor-pointer select-none items-center gap-1 rounded-[9px] text-sm font-medium text-slate-500 transition-colors hover:text-slate-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20">
                       {{ t.lmsAdmin.advancedConfig }}
                       <ChevronDown class="h-4 w-4 transition-transform group-open:rotate-180" />
                     </summary>
                     <div class="mt-4 grid gap-4 md:grid-cols-2">
                       <label class="grid gap-1.5">
-                        <span class="ui-label"><span v-if="creating" class="mr-1 text-red-500">*</span>{{ copy.fields.categoryTips }}</span>
+                        <span class="ui-label"><span v-if="creating" class="mr-1 text-danger-600">*</span>{{ copy.fields.categoryTips }}</span>
                         <input v-model="form.category_tips" :disabled="!creating" class="ui-input" />
                       </label>
                       <label class="grid gap-1.5">
-                        <span class="ui-label"><span v-if="creating" class="mr-1 text-red-500">*</span>{{ copy.fields.respath }}</span>
+                        <span class="ui-label"><span v-if="creating" class="mr-1 text-danger-600">*</span>{{ copy.fields.respath }}</span>
                         <input v-model="form.pipeline_gpath" :disabled="!creating" class="ui-input" />
                         <p v-if="creating" class="text-xs text-slate-400">{{ copy.respathHint }}</p>
                       </label>
@@ -1251,7 +1251,7 @@ onMounted(() => {
               <div v-if="!creating" class="ui-card min-h-0 overflow-hidden">
                 <div class="border-b border-hairline">
                   <div class="px-4 pt-4 md:px-6 md:pt-5">
-                    <h3 class="text-base font-semibold text-ink">{{ copy.layerTitle }}</h3>
+                    <h3 class="text-[15px] font-semibold text-ink">{{ copy.layerTitle }}</h3>
                     <p class="mt-1 text-sm text-slate-500">{{ copy.layerDescription }}</p>
                   </div>
                   <div class="mt-2 flex gap-5 overflow-x-auto px-4 md:px-6">
@@ -1269,39 +1269,39 @@ onMounted(() => {
                   </div>
                 </div>
 
-                <div v-if="structureLocked" class="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 md:px-6">
+                <div v-if="structureLocked" class="border-b border-warning-200 bg-warning-50 px-4 py-3 text-sm text-warning-700 md:px-6">
                   {{ copy.structureLockedHint }}
                 </div>
 
                 <main class="h-full max-h-none min-h-0 min-w-0 overflow-y-auto md:h-[60vh] md:max-h-[620px] md:min-h-[360px]">
                   <div class="border-b border-hairline px-4 py-4 md:px-6 md:py-5">
-                    <h3 class="text-base font-semibold text-ink">{{ layerItems.find((layer) => layer.key === activeLayer)?.title }}</h3>
+                    <h3 class="text-[15px] font-semibold text-ink">{{ layerItems.find((layer) => layer.key === activeLayer)?.title }}</h3>
                     <p class="mt-1 text-sm text-slate-500">{{ layerItems.find((layer) => layer.key === activeLayer)?.desc }}</p>
                   </div>
 
                   <div v-if="activeLayer === 'overview'" class="grid gap-4 p-4 md:gap-5 md:p-6 lg:grid-cols-2">
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.fields.pipelineId }}</div>
+                    <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.fields.pipelineId }}</div>
                       <div class="mt-2"><UlidChip :value="selectedId" /></div>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.fields.pipelineGuid }}</div>
+                    <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.fields.pipelineGuid }}</div>
                       <div class="mt-2"><UlidChip :value="String(selected?.pipeline_guid || '')" /></div>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.fields.status }}</div>
+                    <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.fields.status }}</div>
                       <div class="mt-2"><span class="ui-badge" :class="badgeClass(pipelineStatus(selected || {}))">{{ pipelineStatusLabel(pipelineStatus(selected || {})) }}</span></div>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.fields.version }}</div>
+                    <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.fields.version }}</div>
                       <div class="tnum mt-2 text-sm font-medium text-ink">v{{ selected?.version || 0 }}</div>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.fields.createdAt }}</div>
+                    <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.fields.createdAt }}</div>
                       <div class="tnum mt-2 text-sm font-medium text-ink">{{ formatDate(String(selected?.created_at || "")) }}</div>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.fields.updatedAt }}</div>
+                    <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.fields.updatedAt }}</div>
                       <div class="tnum mt-2 text-sm font-medium text-ink">{{ formatDate(String(selected?.updated_at || "")) }}</div>
                     </div>
                   </div>
@@ -1318,18 +1318,18 @@ onMounted(() => {
                       <section
                         v-for="(stage, index) in stages"
                         :key="stageCardKey(stage, index)"
-                        class="rounded-2xl border border-edge bg-white"
+                        class="rounded-[14px] border border-edge bg-surface"
                       >
                         <header class="flex flex-wrap items-center gap-3 px-4 py-3">
                           <button
                             type="button"
-                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
+                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
                             :aria-expanded="!isStageCollapsed(stage, index)"
                             :title="isStageCollapsed(stage, index) ? t.common.expand : t.common.collapse"
                             :aria-label="isStageCollapsed(stage, index) ? t.common.expand : t.common.collapse"
                             @click="toggleStageCard(stage, index)"
                           >
-                            <ChevronDown class="h-4 w-4 transition-transform duration-150" :class="isStageCollapsed(stage, index) ? '-rotate-90' : ''" />
+                            <ChevronDown class="h-4 w-4 transition-transform duration-200" :class="isStageCollapsed(stage, index) ? '-rotate-90' : ''" />
                           </button>
                           <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
@@ -1354,7 +1354,7 @@ onMounted(() => {
                               <input :value="numberValue(stage, 'sort_order')" :disabled="isStructureLocked()" type="number" class="ui-input tnum" @input="setField(stage, 'sort_order', eventNumber($event))" />
                             </label>
                           </div>
-                          <div class="overflow-hidden rounded-b-2xl border-t border-hairline">
+                          <div class="overflow-hidden rounded-b-[14px] border-t border-hairline">
                             <div v-if="asArray(stage.units).length" class="divide-y divide-hairline">
                               <div
                                 v-for="(unit, unitIndex) in asArray(stage.units)"
@@ -1370,7 +1370,7 @@ onMounted(() => {
                                   <div class="flex flex-wrap items-center gap-2">
                                     <span class="min-w-0 truncate text-sm font-medium text-ink">{{ itemTitle(unit, copy.unitFallback(unitIndex + 1)) }}</span>
                                     <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ copy.stageUnitSummarySort(numberValue(unit, 'sort_order') || unitIndex + 1) }}</span>
-                                    <span v-if="boolValue(unit, 'allow_exemption')" class="ui-badge shrink-0 bg-sky-50 text-sky-700">{{ copy.fields.allowExemption }}</span>
+                                    <span v-if="boolValue(unit, 'allow_exemption')" class="ui-badge shrink-0 bg-info-50 text-info-700">{{ copy.fields.allowExemption }}</span>
                                   </div>
                                   <div class="mt-1 flex flex-wrap items-center gap-2">
                                     <span class="min-w-0 truncate text-xs text-slate-500">{{ unitCourseLabel(unit) }}</span>
@@ -1405,8 +1405,8 @@ onMounted(() => {
                       <div
                         v-for="item in units"
                         :key="item.path"
-                        class="w-full cursor-pointer border-b border-hairline p-4 text-left transition-colors hover:bg-primary-50/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
-                        :class="selectedUnitPath === item.path ? 'bg-primary-50/60' : ''"
+                        class="w-full cursor-pointer border-b border-hairline p-4 text-left transition-colors hover:bg-brass-50/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+                        :class="selectedUnitPath === item.path ? 'bg-brass-50' : ''"
                         role="button"
                         tabindex="0"
                         @click="selectedUnitPath = item.path"
@@ -1428,7 +1428,7 @@ onMounted(() => {
                       <template v-if="selectedUnitItem">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                           <div class="min-w-0">
-                            <h4 class="text-base font-semibold text-ink">{{ copy.unitDetailTitle }}</h4>
+                            <h4 class="text-[15px] font-semibold text-ink">{{ copy.unitDetailTitle }}</h4>
                             <p class="mt-0.5 text-sm text-slate-500">{{ copy.unitDetailDescription }}</p>
                           </div>
                           <button class="ui-btn ui-btn-danger ui-btn-sm" type="button" :disabled="isStructureLocked()" @click="removeSelectedUnit">{{ copy.deleteUnit }}</button>
@@ -1445,7 +1445,7 @@ onMounted(() => {
                             <input :value="fieldValue(selectedUnitItem.unit, 'unit_ulid')" disabled class="ui-input tnum" />
                           </label>
                           <label class="grid gap-1.5">
-                            <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.fields.name }}</span>
+                            <span class="ui-label"><span class="mr-1 text-danger-600">*</span>{{ copy.fields.name }}</span>
                             <input :value="fieldValue(selectedUnitItem.unit, 'name')" :disabled="isStructureLocked()" class="ui-input" @input="setField(selectedUnitItem?.unit, 'name', eventValue($event))" />
                           </label>
                           <label class="grid gap-1.5">
@@ -1460,7 +1460,7 @@ onMounted(() => {
                             </select>
                             <p class="text-xs text-slate-400">{{ copy.glmsCourseHint }}</p>
                           </label>
-                          <div class="rounded-2xl bg-slate-50 p-4 md:col-span-2">
+                          <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4 md:col-span-2">
                             <div class="mb-4 text-sm font-semibold text-ink">{{ copy.examConfig }}</div>
                             <div class="grid gap-4 md:grid-cols-2">
                               <label class="grid gap-1.5">
@@ -1481,7 +1481,7 @@ onMounted(() => {
                               </label>
                             </div>
 
-                            <div v-if="boolValue(selectedUnitItem.unit, 'allow_exemption')" class="mt-4 border-t border-slate-200 pt-4">
+                            <div v-if="boolValue(selectedUnitItem.unit, 'allow_exemption')" class="mt-4 border-t border-hairline pt-4">
                               <div class="mb-2 flex items-center gap-1 text-sm font-medium text-slate-700">
                                 {{ copy.exemptionQualificationsJsonLabel }}
                                 <span :title="copy.exemptionQualificationsTooltip" class="flex cursor-help items-center">
@@ -1499,11 +1499,11 @@ onMounted(() => {
                             </div>
                           </div>
                           <details class="group md:col-span-2">
-                            <summary class="inline-flex cursor-pointer select-none items-center gap-1 rounded-lg text-sm font-medium text-slate-500 transition-colors hover:text-slate-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20">
+                            <summary class="inline-flex cursor-pointer select-none items-center gap-1 rounded-[9px] text-sm font-medium text-slate-500 transition-colors hover:text-slate-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20">
                               {{ copy.certConfig }}
                               <ChevronDown class="h-4 w-4 transition-transform group-open:rotate-180" />
                             </summary>
-                            <div class="mt-4 grid gap-4 rounded-2xl bg-slate-50 p-4 md:grid-cols-2">
+                            <div class="mt-4 grid gap-4 rounded-[12px] border border-hairline bg-paper-sunk p-4 md:grid-cols-2">
                               <label class="grid gap-1.5 md:col-span-2">
                                 <span class="ui-label">{{ copy.unitCertificateQualificationLabel }}</span>
                                 <select :value="fieldValue(selectedUnitItem.unit, 'cert_qual_ulid')" :disabled="isStructureLocked() || credentialOptionsLoading" class="ui-input" @change="applyUnitCertificateQualification(selectedUnitItem?.unit, eventValue($event))">
@@ -1544,8 +1544,8 @@ onMounted(() => {
                       <div
                         v-for="(cert, index) in certs"
                         :key="index"
-                        class="w-full cursor-pointer border-b border-hairline p-4 text-left transition-colors hover:bg-primary-50/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
-                        :class="selectedCertIndex === index ? 'bg-primary-50/60' : ''"
+                        class="w-full cursor-pointer border-b border-hairline p-4 text-left transition-colors hover:bg-brass-50/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+                        :class="selectedCertIndex === index ? 'bg-brass-50' : ''"
                         role="button"
                         tabindex="0"
                         @click="selectedCertIndex = index"
@@ -1568,12 +1568,12 @@ onMounted(() => {
                     <div class="space-y-5 p-4 md:p-5">
                       <template v-if="selectedCert">
                         <div class="flex flex-wrap items-center justify-between gap-3">
-                          <h4 class="text-base font-semibold text-ink">{{ copy.certDetailTitle }}</h4>
+                          <h4 class="text-[15px] font-semibold text-ink">{{ copy.certDetailTitle }}</h4>
                           <button class="ui-btn ui-btn-danger ui-btn-sm" type="button" :disabled="isStructureLocked()" @click="removeGenericItem('certs', selectedCertIndex)">{{ copy.deleteCert }}</button>
                         </div>
                         <div class="grid gap-4">
                           <label class="grid gap-1.5">
-                            <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.certificateQualificationLabel }}</span>
+                            <span class="ui-label"><span class="mr-1 text-danger-600">*</span>{{ copy.certificateQualificationLabel }}</span>
                             <select :value="fieldValue(selectedCert, 'qual_ulid')" :disabled="isStructureLocked() || credentialOptionsLoading" class="ui-input" @change="applyQualification(selectedCert, eventValue($event))">
                               <option value="">{{ credentialOptionsLoading ? copy.loadingQualifications : copy.selectQualification }}</option>
                               <option v-for="definition in credentialOptions" :key="credentialId(definition)" :value="credentialId(definition)">{{ credentialOptionLabel(definition) }}</option>
@@ -1581,7 +1581,7 @@ onMounted(() => {
                             <p class="text-xs text-slate-400">{{ copy.qualificationSelectHint }}</p>
                           </label>
                           <label class="grid gap-1.5">
-                            <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.certificatePdfTemplateLabel }}</span>
+                            <span class="ui-label"><span class="mr-1 text-danger-600">*</span>{{ copy.certificatePdfTemplateLabel }}</span>
                             <select :value="fieldValue(selectedCert, 'pdf_template_ulid')" :disabled="isStructureLocked() || pdfTemplateOptionsLoading" class="ui-input" @change="applyPdfTemplate(selectedCert, 'pdf_template_ulid', eventValue($event))">
                               <option value="">{{ pdfTemplateOptionsLoading ? copy.loadingPdfTemplates : copy.selectPdfTemplate }}</option>
                               <option v-for="template in pdfTemplateOptions" :key="pdfTemplateId(template)" :value="pdfTemplateId(template)">{{ pdfTemplateOptionLabel(template) }}</option>
@@ -1616,8 +1616,8 @@ onMounted(() => {
                         <div
                           v-for="(qual, index) in unlockQuals"
                           :key="index"
-                          class="w-full cursor-pointer border-b border-hairline p-4 text-left transition-colors hover:bg-primary-50/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
-                          :class="selectedUnlockQualIndex === index ? 'bg-primary-50/60' : ''"
+                          class="w-full cursor-pointer border-b border-hairline p-4 text-left transition-colors hover:bg-brass-50/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+                          :class="selectedUnlockQualIndex === index ? 'bg-brass-50' : ''"
                           role="button"
                           tabindex="0"
                           @click="selectedUnlockQualIndex = index"
@@ -1638,8 +1638,8 @@ onMounted(() => {
                         <div
                           v-for="(qual, index) in certQuals"
                           :key="index"
-                          class="w-full cursor-pointer border-b border-hairline p-4 text-left transition-colors hover:bg-primary-50/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
-                          :class="selectedCertQualIndex === index ? 'bg-primary-50/60' : ''"
+                          class="w-full cursor-pointer border-b border-hairline p-4 text-left transition-colors hover:bg-brass-50/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+                          :class="selectedCertQualIndex === index ? 'bg-brass-50' : ''"
                           role="button"
                           tabindex="0"
                           @click="selectedCertQualIndex = index"
@@ -1660,7 +1660,7 @@ onMounted(() => {
                     <div class="space-y-5 p-4 md:p-5">
                       <template v-if="activeLayer === 'unlock_quals' ? selectedUnlockQual : selectedCertQual">
                         <div class="flex flex-wrap items-center justify-between gap-3">
-                          <h4 class="text-base font-semibold text-ink">{{ copy.qualDetailTitle }}</h4>
+                          <h4 class="text-[15px] font-semibold text-ink">{{ copy.qualDetailTitle }}</h4>
                           <button
                             class="ui-btn ui-btn-danger ui-btn-sm"
                             type="button"
@@ -1672,7 +1672,7 @@ onMounted(() => {
                         </div>
                         <div class="grid gap-4">
                           <label class="grid gap-1.5">
-                            <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.qualificationDefinitionLabel }}</span>
+                            <span class="ui-label"><span class="mr-1 text-danger-600">*</span>{{ copy.qualificationDefinitionLabel }}</span>
                             <select
                               :value="qualificationId(activeLayer === 'unlock_quals' ? selectedUnlockQual : selectedCertQual)"
                               :disabled="isStructureLocked() || credentialOptionsLoading"
@@ -1714,10 +1714,10 @@ onMounted(() => {
                   </div>
 
                   <div v-else-if="activeLayer === 'raw'" class="space-y-5 p-4 md:p-6">
-                    <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
+                    <div class="rounded-[14px] border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700">
                       {{ copy.rawHint }}
                     </div>
-                    <textarea v-model="form.structure_json" :disabled="isStructureLocked()" class="tnum min-h-[560px] w-full rounded-[10px] border border-slate-200 bg-white p-4 font-mono text-xs leading-6 text-slate-900 transition-colors focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400" />
+                    <textarea v-model="form.structure_json" :disabled="isStructureLocked()" class="tnum min-h-[560px] w-full rounded-[9px] border border-edge bg-surface p-4 font-mono text-xs leading-6 text-ink transition-colors focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12 disabled:cursor-not-allowed disabled:bg-paper-sunk disabled:text-slate-400" />
                     <div class="flex flex-col justify-end gap-3 sm:flex-row">
                       <button class="ui-btn ui-btn-secondary" type="button" :disabled="isStructureLocked()" @click="applyRawStructure">{{ copy.applyRaw }}</button>
                       <button class="ui-btn ui-btn-primary" type="button" :disabled="saving || isStructureLocked()" @click="saveStructure">
@@ -1749,7 +1749,7 @@ onMounted(() => {
                 max-height="420px"
               />
 
-              <section v-if="!creating && selectedId" class="rounded-2xl border border-danger-200 bg-danger-50/40 p-4 md:p-5">
+              <section v-if="!creating && selectedId" class="rounded-[14px] border border-danger-200 bg-danger-50/40 p-4 md:p-5">
                 <h3 class="flex items-center gap-2 text-sm font-semibold text-danger-600">
                   <TriangleAlert class="h-4 w-4" />
                   {{ t.common.dangerZone }}
@@ -1775,7 +1775,7 @@ onMounted(() => {
               </section>
             </section>
 
-            <div v-if="activeLayer === 'overview' || creating" class="flex shrink-0 flex-col justify-end gap-3 border-t border-hairline bg-white px-4 py-4 sm:flex-row md:px-6">
+            <div v-if="activeLayer === 'overview' || creating" class="flex shrink-0 flex-col justify-end gap-3 border-t border-hairline bg-surface px-4 py-4 sm:flex-row md:px-6">
               <button v-if="creating" class="ui-btn ui-btn-primary w-full sm:w-auto sm:min-w-[180px]" type="button" :disabled="saving" @click="createPipeline">
                 <Loader2 v-if="saving" class="h-4 w-4 animate-spin" />
                 <Plus v-else class="h-4 w-4" />
@@ -1801,7 +1801,7 @@ onMounted(() => {
             </div>
             <main class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
               <p class="text-sm text-slate-600">{{ copy.confirmDeprecate }}</p>
-              <div class="mt-4 rounded-2xl bg-slate-50 p-4">
+              <div class="mt-4 rounded-[12px] border border-hairline bg-paper-sunk p-4">
                 <div class="break-words text-sm font-semibold text-ink">{{ pipelineName(selected) }}</div>
                 <div class="mt-1"><UlidChip :value="pipelineUlid(selected)" /></div>
                 <div class="tnum mt-1 text-xs text-slate-500">{{ copy.fields.version }}: v{{ selected.version || 0 }}</div>
@@ -1828,7 +1828,7 @@ onMounted(() => {
             </div>
             <main class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
               <p class="text-sm text-slate-600">{{ copy.deleteConfirmDescription }}</p>
-              <div class="mt-4 rounded-2xl bg-slate-50 p-4">
+              <div class="mt-4 rounded-[12px] border border-hairline bg-paper-sunk p-4">
                 <div class="break-words text-sm font-semibold text-ink">{{ pipelineName(pendingDeletePipeline) }}</div>
                 <div class="mt-1"><UlidChip :value="pipelineUlid(pendingDeletePipeline)" /></div>
                 <div class="tnum mt-1 text-xs text-slate-500">{{ copy.fields.version }}: v{{ pendingDeletePipeline.version || 0 }}</div>

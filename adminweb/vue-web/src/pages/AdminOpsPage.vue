@@ -1560,14 +1560,14 @@ void loadList()
     <div class="mt-4 flex flex-col gap-4 lg:mt-6 lg:flex-row lg:items-start">
       <nav class="ui-card hidden w-60 shrink-0 p-3 lg:sticky lg:top-6 lg:block xl:w-64" :aria-label="copy.title">
         <div v-for="group in moduleGroups" :key="group.key" class="mb-3 last:mb-0">
-          <div class="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wider text-slate-400">{{ (copy.groups as Record<string, string>)[group.key] }}</div>
+          <div class="ui-overline px-3 pb-1 pt-2 text-slate-400">{{ (copy.groups as Record<string, string>)[group.key] }}</div>
           <div class="grid gap-0.5">
             <button
               v-for="module in group.modules"
               :key="module.key"
               type="button"
-              class="flex w-full items-center rounded-[10px] px-3 py-2 text-left text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
-              :class="module.key === activeKey ? 'bg-primary-50 font-medium text-primary-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+              class="flex w-full items-center rounded-[9px] px-3 py-2 text-left text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
+              :class="module.key === activeKey ? 'bg-brass-50 font-medium text-ink' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
               :aria-current="module.key === activeKey ? 'true' : undefined"
               :title="module.label"
               @click="activeKey = module.key"
@@ -1582,7 +1582,7 @@ void loadList()
       <div class="min-w-0 flex-1">
         <section class="ui-card p-4 md:p-6">
           <div class="min-w-0">
-            <h2 class="text-base font-semibold text-ink">{{ activeModule.label }}</h2>
+            <h2 class="text-[15px] font-semibold text-ink">{{ activeModule.label }}</h2>
             <p class="mt-1 text-sm text-slate-500">{{ activeModule.description }}</p>
           </div>
 
@@ -1627,7 +1627,7 @@ void loadList()
         <section class="ui-card mt-4 overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
             <div class="min-w-0">
-              <h2 class="text-base font-semibold text-ink">{{ copy.listTitle }}</h2>
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
               <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
             </div>
             <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ copy.total(total) }}</span>
@@ -1667,7 +1667,7 @@ void loadList()
                 v-for="item in items"
                 :key="getItemID(item) || stringify(item)"
                 class="ui-table-row grid w-full cursor-pointer gap-3 px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/20 md:grid-cols-[minmax(0,1fr)_112px] md:items-center md:gap-4 md:px-6"
-                :class="getItemID(item) === getItemID(selected) ? 'bg-primary-50/60' : ''"
+                :class="getItemID(item) === getItemID(selected) ? 'bg-brass-50' : ''"
                 role="button"
                 tabindex="0"
                 @click="openItem(item)"
@@ -1734,7 +1734,7 @@ void loadList()
                 </button>
               </div>
 
-              <div v-if="detailNotice" class="mb-5 rounded-[10px] bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700">
+              <div v-if="detailNotice" class="mb-5 rounded-[9px] bg-warning-50 px-4 py-3 text-sm font-medium text-warning-700">
                 {{ detailNotice }}
               </div>
               <div v-if="detailLoading" class="space-y-3">
@@ -1747,7 +1747,7 @@ void loadList()
                   <section
                     v-for="section in structuredDetailSections"
                     :key="section.key"
-                    class="rounded-2xl border border-edge p-4 md:p-5"
+                    class="rounded-[14px] border border-edge p-4 md:p-5"
                   >
                     <h3 class="text-sm font-semibold text-ink">{{ section.title }}</h3>
                     <dl class="mt-3 grid gap-x-6 gap-y-3 md:grid-cols-2">
@@ -1763,11 +1763,11 @@ void loadList()
                         <dd v-else-if="(entry.key.endsWith('_json') || entry.key === 'message_payload') && entry.value !== '-'" class="mt-1 min-w-0">
                           <details class="group min-w-0">
                             <summary class="inline-flex cursor-pointer select-none items-center gap-1 text-sm font-medium text-primary-700 transition-colors hover:text-primary-600">
-                              <ChevronRight class="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-90" />
+                              <ChevronRight class="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-90" />
                               <span class="group-open:hidden">{{ t.common.expand }}</span>
                               <span class="hidden group-open:inline">{{ t.common.collapse }}</span>
                             </summary>
-                            <pre class="tnum mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-slate-50 p-3 font-mono text-xs leading-5 text-slate-600">{{ entry.value }}</pre>
+                            <pre class="tnum mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-[9px] bg-paper-sunk p-3 font-mono text-xs leading-5 text-slate-600">{{ entry.value }}</pre>
                           </details>
                         </dd>
                         <dd
@@ -1781,19 +1781,19 @@ void loadList()
                     </dl>
                   </section>
                 </div>
-                <details class="group overflow-hidden rounded-2xl border border-edge" :open="!structuredDetailSections.length">
-                  <summary class="flex cursor-pointer select-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-slate-50">
+                <details class="group overflow-hidden rounded-[14px] border border-edge" :open="!structuredDetailSections.length">
+                  <summary class="flex cursor-pointer select-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-paper-sunk">
                     {{ copy.rawJson }}
                     <span class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary-700">
                       <span class="group-open:hidden">{{ t.common.expand }}</span>
                       <span class="hidden group-open:inline">{{ t.common.collapse }}</span>
-                      <ChevronRight class="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-90" />
+                      <ChevronRight class="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-90" />
                     </span>
                   </summary>
                   <pre class="max-h-[60vh] overflow-auto bg-slate-950 p-4 text-xs leading-relaxed text-slate-100 md:max-h-[64vh] md:p-5">{{ stringify(detail || selected || {}) }}</pre>
                 </details>
 
-                <section v-if="visibleDangerActions.length" class="rounded-2xl border border-danger-200 bg-danger-50/40 p-4 md:p-5">
+                <section v-if="visibleDangerActions.length" class="rounded-[14px] border border-danger-200 bg-danger-50/40 p-4 md:p-5">
                   <h3 class="flex items-center gap-2 text-sm font-semibold text-danger-600">
                     <TriangleAlert class="h-4 w-4" />
                     {{ t.common.dangerZone }}

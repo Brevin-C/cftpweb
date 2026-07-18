@@ -191,7 +191,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6 rounded-2xl border border-edge p-4 md:p-5">
+  <div class="space-y-6 rounded-[14px] border border-edge p-4 md:p-5">
     <div>
       <h3 class="text-base font-semibold text-ink">{{ copy.prerequisites || '前置条件' }}</h3>
       <p class="mt-1 text-sm text-slate-500">{{ copy.prerequisitesDesc || '添加必须完成的课时或测验' }}</p>
@@ -208,15 +208,15 @@ onMounted(() => {
         </div>
         <p class="ui-empty-title">{{ copy.noPrerequisites || '尚未添加前置条件' }}</p>
       </div>
-      <div v-else class="divide-y divide-hairline overflow-hidden rounded-2xl border border-edge">
-        <div v-for="item in prerequisites" :key="String(item.prerequisite_id || item.prerequisite_ulid)" class="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-primary-50/40">
+      <div v-else class="divide-y divide-hairline overflow-hidden rounded-[14px] border border-edge">
+        <div v-for="item in prerequisites" :key="String(item.prerequisite_id || item.prerequisite_ulid)" class="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-brass-50/40">
           <div class="min-w-0">
             <div class="break-words text-sm font-medium text-ink">{{ entityName(String(item.required_entity_id || item.required_entity_ulid)) }}</div>
             <div class="mt-0.5 text-xs text-slate-400">
               {{ item.required_result === 2 || item.required_result === 'PREREQUISITE_RESULT_PASSED' ? (copy.mustPass || '必须通过') : (copy.mustComplete || '必须完成') }}
             </div>
           </div>
-          <button class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" type="button" :aria-label="copy.delete" @click="deletePrerequisite(item)">
+          <button class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-danger-50 hover:text-danger-600" type="button" :aria-label="copy.delete" @click="deletePrerequisite(item)">
             <Trash2 class="h-4 w-4" />
           </button>
         </div>

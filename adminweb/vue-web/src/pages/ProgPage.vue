@@ -226,33 +226,33 @@ function statusBadgeClass(value: unknown, scope: "pipeline" | "stage" | "unit" =
   const normalized = scope === "pipeline" ? normalizedPipelineStatus(value) : String(value ?? "")
   if (scope === "pipeline") {
     if (normalized === "1" || normalized === "RUNNING") return "bg-primary-50 text-primary-700"
-    if (normalized === "2" || normalized === "WAIT_FINAL_ELIG") return "bg-amber-50 text-amber-700"
-    if (normalized === "3" || normalized === "COMPLETED") return "bg-emerald-50 text-emerald-700"
+    if (normalized === "2" || normalized === "WAIT_FINAL_ELIG") return "bg-warning-50 text-warning-700"
+    if (normalized === "3" || normalized === "COMPLETED") return "bg-success-50 text-success-700"
     if (normalized === "4" || normalized === "ISSUING_CERT") return "bg-primary-50 text-primary-700"
-    if (normalized === "5" || normalized === "CANCELLED") return "bg-red-50 text-red-700"
+    if (normalized === "5" || normalized === "CANCELLED") return "bg-danger-50 text-danger-700"
   }
   if (scope === "stage") {
-    if (normalized === "1") return "bg-amber-50 text-amber-700"
+    if (normalized === "1") return "bg-warning-50 text-warning-700"
     if (normalized === "2") return "bg-primary-50 text-primary-700"
-    if (normalized === "3") return "bg-emerald-50 text-emerald-700"
-    if (normalized === "4") return "bg-red-50 text-red-700"
+    if (normalized === "3") return "bg-success-50 text-success-700"
+    if (normalized === "4") return "bg-danger-50 text-danger-700"
   }
   if (scope === "unit") {
     if (normalized === "1") return "bg-slate-100 text-slate-600"
-    if (normalized === "2") return "bg-amber-50 text-amber-700"
+    if (normalized === "2") return "bg-warning-50 text-warning-700"
     if (normalized === "3") return "bg-primary-50 text-primary-700"
     if (normalized === "4") return "bg-primary-50 text-primary-700"
-    if (normalized === "5") return "bg-red-50 text-red-700"
-    if (normalized === "6") return "bg-emerald-50 text-emerald-700"
+    if (normalized === "5") return "bg-danger-50 text-danger-700"
+    if (normalized === "6") return "bg-success-50 text-success-700"
   }
   return "bg-slate-100 text-slate-600"
 }
 
 function certificateTaskBadgeClass(value: unknown) {
   const normalized = String(value ?? "").trim().toUpperCase()
-  if (normalized === "COMPLETED") return "bg-emerald-50 text-emerald-700"
-  if (normalized === "FAILED" || normalized === "CANCELLED") return "bg-red-50 text-red-700"
-  if (normalized === "PENDING") return "bg-amber-50 text-amber-700"
+  if (normalized === "COMPLETED") return "bg-success-50 text-success-700"
+  if (normalized === "FAILED" || normalized === "CANCELLED") return "bg-danger-50 text-danger-700"
+  if (normalized === "PENDING") return "bg-warning-50 text-warning-700"
   if (["PROCESSING", "RUNNING", "RETRYING"].includes(normalized)) return "bg-primary-50 text-primary-700"
   return "bg-slate-100 text-slate-600"
 }
@@ -785,10 +785,10 @@ onMounted(async () => {
               v-for="chip in statusOptions"
               :key="chip.value"
               type="button"
-              class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
               :class="statusFilter === chip.value
-                ? 'bg-primary-600 text-white shadow-sm'
-                : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+                ? 'bg-primary-600 text-white'
+                : 'border border-edge bg-surface text-slate-600 hover:bg-paper-sunk hover:text-slate-900'"
               :aria-pressed="statusFilter === chip.value"
               @click="setStatusFilter(chip.value)"
             >
@@ -813,7 +813,7 @@ onMounted(async () => {
     <section class="ui-card mt-4 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-ink">{{ copy.listTitle }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
           <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
         </div>
       </div>
@@ -825,7 +825,7 @@ onMounted(async () => {
         </div>
       </div>
       <template v-else-if="pipelines.length">
-        <div class="hidden grid-cols-[minmax(0,1fr)_150px_180px_110px] gap-4 border-b border-edge bg-slate-50/60 px-4 py-3 text-xs font-medium uppercase tracking-wider text-slate-400 md:grid md:px-6">
+        <div class="hidden grid-cols-[minmax(0,1fr)_150px_180px_110px] gap-4 border-b border-edge bg-paper-sunk px-4 py-3 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 md:grid md:px-6">
           <span>{{ copy.columns.pipeline }}</span>
           <span class="text-center">{{ copy.columns.status }}</span>
           <span class="text-right">{{ copy.columns.startedAt }}</span>
@@ -836,7 +836,7 @@ onMounted(async () => {
             v-for="pipeline in pipelines"
             :key="pipelineUlid(pipeline)"
             class="ui-table-row flex w-full flex-col gap-3 px-4 py-4 text-left md:grid md:grid-cols-[minmax(0,1fr)_150px_180px_110px] md:items-center md:gap-4 md:px-6 md:py-3.5"
-            :class="pipelineUlid(pipeline) === selectedPipelineUlid ? 'bg-primary-50/60' : ''"
+            :class="pipelineUlid(pipeline) === selectedPipelineUlid ? 'bg-brass-50' : ''"
             type="button"
             @click="openPipeline(pipeline)"
           >
@@ -956,20 +956,20 @@ onMounted(async () => {
           </ol>
 
           <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <div class="rounded-2xl bg-slate-50 p-4">
-              <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.summary.candidate }}</div>
+            <div class="rounded-[14px] bg-paper-sunk p-4">
+              <div class="ui-overline text-slate-400">{{ copy.summary.candidate }}</div>
               <div class="mt-1.5"><UlidChip :value="selectedCandidateUlid" /></div>
             </div>
-            <div class="rounded-2xl bg-slate-50 p-4">
-              <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.summary.pipelineCc }}</div>
+            <div class="rounded-[14px] bg-paper-sunk p-4">
+              <div class="ui-overline text-slate-400">{{ copy.summary.pipelineCc }}</div>
               <div class="mt-1.5"><UlidChip :value="selectedPipelineCcUlid" /></div>
             </div>
-            <div class="rounded-2xl bg-slate-50 p-4">
-              <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.summary.currentStage }}</div>
+            <div class="rounded-[14px] bg-paper-sunk p-4">
+              <div class="ui-overline text-slate-400">{{ copy.summary.currentStage }}</div>
               <div class="mt-1.5"><UlidChip :value="selectedCurrentStageUlid" /></div>
             </div>
-            <div class="rounded-2xl bg-slate-50 p-4">
-              <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.summary.count }}</div>
+            <div class="rounded-[14px] bg-paper-sunk p-4">
+              <div class="ui-overline text-slate-400">{{ copy.summary.count }}</div>
               <div class="tnum mt-1 text-sm font-medium text-ink">{{ copy.summary.countText(stages.length, totalUnits) }}</div>
             </div>
           </div>
@@ -977,7 +977,7 @@ onMounted(async () => {
 
         <section class="ui-card overflow-hidden">
             <div class="p-4 md:p-5">
-              <h3 class="text-base font-semibold text-ink">{{ copy.levelTitle }}</h3>
+              <h3 class="text-[15px] font-semibold text-ink">{{ copy.levelTitle }}</h3>
               <p class="mt-1 text-sm text-slate-500">{{ copy.levelDescription }}</p>
             </div>
 
@@ -1016,7 +1016,7 @@ onMounted(async () => {
                       :copy-error-message="copy.toasts.jsonCopyFailed"
                       max-height="260px"
                     />
-                    <div v-else class="rounded-2xl bg-slate-50 p-4">
+                    <div v-else class="rounded-[14px] bg-paper-sunk p-4">
                       <div class="text-xs font-medium text-slate-400">{{ entry.label }}</div>
                       <div v-if="isChipKey(entry.key)" class="mt-1.5"><UlidChip :value="chipValue(entry.value)" /></div>
                       <div v-else class="tnum mt-1 whitespace-pre-wrap break-all text-sm font-medium text-ink">{{ entry.value }}</div>
@@ -1035,7 +1035,7 @@ onMounted(async () => {
                     v-for="(stage, index) in stages"
                     :key="stageUlid(stage) || index"
                     class="ui-table-row w-full border-b border-hairline p-4 text-left"
-                    :class="selectedStageIndex === index ? 'bg-primary-50/60' : ''"
+                    :class="selectedStageIndex === index ? 'bg-brass-50' : ''"
                     type="button"
                     @click="selectedStageIndex = index"
                   >
@@ -1056,7 +1056,7 @@ onMounted(async () => {
                 <div class="space-y-4 p-4 md:p-5">
                   <template v-if="selectedStage">
                     <div class="grid gap-3 md:grid-cols-2">
-                      <div v-for="entry in detailEntries('stage', stageRecord(selectedStage))" :key="entry.key" class="rounded-2xl bg-slate-50 p-4">
+                      <div v-for="entry in detailEntries('stage', stageRecord(selectedStage))" :key="entry.key" class="rounded-[14px] bg-paper-sunk p-4">
                         <div class="text-xs font-medium text-slate-400">{{ entry.label }}</div>
                         <div v-if="isChipKey(entry.key)" class="mt-1.5"><UlidChip :value="chipValue(entry.value)" /></div>
                         <div v-else class="tnum mt-1 whitespace-pre-wrap break-all text-sm font-medium text-ink">{{ entry.value }}</div>
@@ -1077,7 +1077,7 @@ onMounted(async () => {
                     v-for="item in units"
                     :key="item.key"
                     class="ui-table-row w-full border-b border-hairline p-4 text-left"
-                    :class="selectedUnitKey === item.key ? 'bg-primary-50/60' : ''"
+                    :class="selectedUnitKey === item.key ? 'bg-brass-50' : ''"
                     type="button"
                     @click="selectedUnitKey = item.key"
                   >
@@ -1100,15 +1100,15 @@ onMounted(async () => {
                 </div>
                 <div class="space-y-4 p-4 md:p-5">
                   <template v-if="selectedUnit">
-                    <div class="rounded-2xl bg-primary-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-primary-700">{{ copy.parentStage }}</div>
+                    <div class="rounded-[14px] bg-primary-50 p-4">
+                      <div class="ui-overline text-primary-700">{{ copy.parentStage }}</div>
                       <div class="mt-1.5 flex flex-wrap items-center gap-2">
                         <span class="text-sm font-medium text-ink">{{ stageName(selectedUnit.stage) }}</span>
                         <UlidChip :value="stageUlid(selectedUnit.stage)" />
                       </div>
                     </div>
                     <div class="grid gap-3 md:grid-cols-2">
-                      <div v-for="entry in detailEntries('unit', selectedUnit.unit)" :key="entry.key" class="rounded-2xl bg-slate-50 p-4">
+                      <div v-for="entry in detailEntries('unit', selectedUnit.unit)" :key="entry.key" class="rounded-[14px] bg-paper-sunk p-4">
                         <div class="text-xs font-medium text-slate-400">{{ entry.label }}</div>
                         <div v-if="isChipKey(entry.key)" class="mt-1.5"><UlidChip :value="chipValue(entry.value)" /></div>
                         <div v-else class="tnum mt-1 whitespace-pre-wrap break-all text-sm font-medium text-ink">{{ entry.value }}</div>
@@ -1156,7 +1156,7 @@ onMounted(async () => {
                     v-else
                     :key="certificateTaskUlid(task)"
                     class="ui-table-row w-full border-b border-hairline p-4 text-left last:border-b-0"
-                    :class="certificateTaskUlid(selectedCertificateTask) === certificateTaskUlid(task) ? 'bg-primary-50/60' : ''"
+                    :class="certificateTaskUlid(selectedCertificateTask) === certificateTaskUlid(task) ? 'bg-brass-50' : ''"
                     type="button"
                     @click="selectedCertificateTask = task; loadCertificateTaskDetail(certificateTaskUlid(task))"
                   >
@@ -1179,7 +1179,7 @@ onMounted(async () => {
                 <div class="space-y-4 p-4 md:p-5">
                   <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
-                      <h4 class="text-base font-semibold text-ink">{{ copy.certificateTasks.detailTitle }}</h4>
+                      <h4 class="text-[15px] font-semibold text-ink">{{ copy.certificateTasks.detailTitle }}</h4>
                       <div class="mt-1.5"><UlidChip :value="certificateTaskUlid(selectedCertificateTask)" /></div>
                     </div>
                     <button
@@ -1200,17 +1200,17 @@ onMounted(async () => {
                   </div>
                   <template v-else-if="selectedCertificateTask">
                     <div class="grid gap-3 md:grid-cols-2">
-                      <div v-for="entry in certificateTaskEntries(asRecord((certificateTaskDetail || {}).summary || selectedCertificateTask))" :key="entry.key" class="rounded-2xl bg-slate-50 p-4">
+                      <div v-for="entry in certificateTaskEntries(asRecord((certificateTaskDetail || {}).summary || selectedCertificateTask))" :key="entry.key" class="rounded-[14px] bg-paper-sunk p-4">
                         <div class="text-xs font-medium text-slate-400">{{ entry.label }}</div>
                         <div v-if="isChipKey(entry.key)" class="mt-1.5"><UlidChip :value="chipValue(entry.value)" /></div>
                         <div v-else class="tnum mt-1 whitespace-pre-wrap break-all text-sm font-medium text-ink">{{ entry.value }}</div>
                       </div>
                     </div>
-                    <div v-if="certificateTaskDetail?.error_message" class="rounded-2xl bg-red-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-red-700">{{ copy.certificateTasks.errorMessage }}</div>
-                      <div class="mt-2 whitespace-pre-wrap break-words text-sm text-red-700">{{ certificateTaskDetail.error_message }}</div>
+                    <div v-if="certificateTaskDetail?.error_message" class="rounded-[14px] bg-danger-50 p-4">
+                      <div class="ui-overline text-danger-700">{{ copy.certificateTasks.errorMessage }}</div>
+                      <div class="mt-2 whitespace-pre-wrap break-words text-sm text-danger-700">{{ certificateTaskDetail.error_message }}</div>
                     </div>
-                    <div v-if="certificateTaskDetail?.template_params" class="overflow-hidden rounded-2xl border border-hairline">
+                    <div v-if="certificateTaskDetail?.template_params" class="overflow-hidden rounded-[14px] border border-hairline">
                       <div class="border-b border-hairline px-4 py-3 text-sm font-semibold text-ink">{{ copy.certificateTasks.templateParams }}</div>
                       <pre class="max-h-[260px] overflow-auto bg-slate-950 p-5 text-xs leading-6 text-slate-100">{{ certificateTaskDetail.template_params }}</pre>
                     </div>
@@ -1246,8 +1246,8 @@ onMounted(async () => {
                   <ol v-else class="px-2 py-3">
                     <li v-for="(log, index) in logs" :key="String(log.transition_ulid)">
                       <button
-                        class="flex w-full gap-3 rounded-xl px-3 py-2.5 text-left transition-colors"
-                        :class="selectedLog === log ? 'bg-primary-50/60' : 'hover:bg-slate-50'"
+                        class="flex w-full gap-3 rounded-[9px] px-3 py-2.5 text-left transition-colors"
+                        :class="selectedLog === log ? 'bg-brass-50' : 'hover:bg-brass-50/40'"
                         type="button"
                         @click="selectedLog = log; loadLogDetail(String(log.transition_ulid || ''))"
                       >
@@ -1286,7 +1286,7 @@ onMounted(async () => {
                   </div>
                 </div>
                 <div class="space-y-4 p-4 md:p-5">
-                  <h4 class="text-base font-semibold text-ink">{{ copy.logDetailTitle }}</h4>
+                  <h4 class="text-[15px] font-semibold text-ink">{{ copy.logDetailTitle }}</h4>
                   <div v-if="logDetailLoading" class="space-y-3">
                     <div class="skeleton h-12 w-full" />
                     <div class="skeleton h-12 w-4/5" />
@@ -1294,7 +1294,7 @@ onMounted(async () => {
                   </div>
                   <template v-else>
                     <div v-if="selectedLog" class="grid gap-3 md:grid-cols-2">
-                      <div v-for="entry in detailEntries('log', asRecord((logDetail || selectedLog).summary || selectedLog))" :key="entry.key" class="rounded-2xl bg-slate-50 p-4">
+                      <div v-for="entry in detailEntries('log', asRecord((logDetail || selectedLog).summary || selectedLog))" :key="entry.key" class="rounded-[14px] bg-paper-sunk p-4">
                         <div class="text-xs font-medium text-slate-400">{{ entry.label }}</div>
                         <div v-if="isChipKey(entry.key)" class="mt-1.5"><UlidChip :value="chipValue(entry.value)" /></div>
                         <div v-else class="tnum mt-1 whitespace-pre-wrap break-all text-sm font-medium text-ink">{{ entry.value }}</div>
@@ -1337,7 +1337,7 @@ onMounted(async () => {
         </section>
 
         <!-- Danger zone (P6) -->
-        <section class="rounded-2xl border border-danger-200 bg-danger-50/40 p-4 md:p-5">
+        <section class="rounded-[14px] border border-danger-200 bg-danger-50/40 p-4 md:p-5">
           <h3 class="flex items-center gap-2 text-sm font-semibold text-danger-600">
             <TriangleAlert class="h-4 w-4" />
             {{ t.common.dangerZone }}

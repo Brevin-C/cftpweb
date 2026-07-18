@@ -547,7 +547,7 @@ onMounted(() => {
       </div>
 
       <div v-else>
-        <div class="hidden grid-cols-[minmax(0,1fr)_72px_130px_180px] gap-5 border-b border-edge bg-slate-50/60 px-4 py-3 text-xs font-medium uppercase tracking-wider text-slate-400 md:grid">
+        <div class="hidden grid-cols-[minmax(0,1fr)_72px_130px_180px] gap-5 border-b border-edge bg-paper-sunk px-4 py-3 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 md:grid">
           <span>{{ copy.columns.file }}</span>
           <span class="text-center">{{ copy.columns.sort }}</span>
           <span class="text-center">{{ copy.columns.type }}</span>
@@ -558,7 +558,7 @@ onMounted(() => {
             v-for="file in files"
             :key="fileId(file)"
             class="ui-table-row grid w-full cursor-pointer gap-3 px-4 py-4 text-left md:grid-cols-[minmax(0,1fr)_72px_130px_180px] md:items-center md:gap-5 md:py-3.5"
-            :class="fileId(selected) === fileId(file) ? 'bg-primary-50/60' : ''"
+            :class="fileId(selected) === fileId(file) ? 'bg-brass-50/60' : ''"
             role="button"
             tabindex="0"
             @click="openFileDetail(file)"
@@ -714,18 +714,18 @@ onMounted(() => {
                     <div class="flex min-h-10 items-center"><UlidChip :value="form.file_id" :truncate="false" /></div>
                   </div>
                   <label class="grid content-start gap-1.5">
-                    <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.pack }}</span>
+                    <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.pack }}</span>
                     <select v-model="form.pack_id" class="ui-input" :disabled="mode === 'edit'">
                       <option value="">{{ copy.selectPack }}</option>
                       <option v-for="pack in packs" :key="packId(pack)" :value="packId(pack)">{{ copy.ownerText(packTitle(pack), packId(pack)) }}</option>
                     </select>
                   </label>
                   <label class="grid content-start gap-1.5">
-                    <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.title }}</span>
+                    <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.title }}</span>
                     <input v-model="form.title" class="ui-input" :placeholder="copy.placeholders.title" />
                   </label>
                   <label class="grid content-start gap-1.5">
-                    <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.fileType }}</span>
+                    <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.fileType }}</span>
                     <select v-model.number="form.file_type" class="ui-input">
                       <option v-for="option in fileTypeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                     </select>
@@ -827,7 +827,7 @@ onMounted(() => {
             </div>
             <div class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
               <p class="text-sm text-slate-600">{{ copy.deleteConfirmDescription }}</p>
-              <div class="mt-4 rounded-[10px] bg-slate-50 p-4">
+              <div class="mt-4 rounded-[10px] border border-hairline bg-paper-sunk p-4">
                 <div class="break-words text-sm font-semibold text-ink">{{ fileTitle(selected) }}</div>
                 <div class="mt-1.5"><UlidChip :value="fileId(selected)" :truncate="false" /></div>
               </div>
@@ -849,11 +849,11 @@ onMounted(() => {
 .readonly-field {
   min-height: 2.5rem;
   width: 100%;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: #f8fafc;
+  border: 1px solid var(--color-edge);
+  border-radius: 9px;
+  background: var(--color-paper-sunk);
   padding: 0.5rem 0.75rem;
-  color: #475569;
+  color: var(--color-body);
   font-size: 0.875rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -880,22 +880,22 @@ onMounted(() => {
 .ui-textarea {
   min-height: 5rem;
   width: 100%;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: #ffffff;
+  border: 1px solid var(--color-edge);
+  border-radius: 9px;
+  background: var(--color-surface);
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
-  color: #0f172a;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  color: var(--color-ink);
+  transition: border-color 200ms cubic-bezier(0.2, 0.6, 0.2, 1), box-shadow 200ms cubic-bezier(0.2, 0.6, 0.2, 1);
 }
 
 .ui-textarea::placeholder {
-  color: #94a3b8;
+  color: var(--color-slate-400);
 }
 
 .ui-textarea:focus {
-  border-color: #a5b4fc;
+  border-color: var(--color-primary-400);
   outline: none;
-  box-shadow: 0 0 0 4px rgb(99 102 241 / 0.1);
+  box-shadow: 0 0 0 2px rgb(46 92 100 / 0.12);
 }
 </style>

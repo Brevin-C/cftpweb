@@ -186,7 +186,7 @@ onBeforeUnmount(() => {
     <!-- Selected candidate card -->
     <div
       v-if="selected"
-      class="flex h-10 items-center justify-between gap-3 rounded-[10px] border border-edge bg-slate-50/70 px-3"
+      class="flex h-10 items-center justify-between gap-3 rounded-[9px] border border-edge bg-paper-sunk px-3"
     >
       <div class="flex min-w-0 items-center gap-2">
         <span v-if="selected.name" class="truncate text-sm font-medium text-ink">{{ selected.name }}</span>
@@ -228,7 +228,7 @@ onBeforeUnmount(() => {
     <Transition name="menu">
       <div
         v-if="!selected && open"
-        class="absolute left-0 right-0 z-30 mt-1.5 overflow-hidden rounded-xl border border-edge bg-white py-1 shadow-lg shadow-slate-900/5"
+        class="absolute left-0 right-0 z-30 mt-1.5 overflow-hidden rounded-[12px] border border-edge bg-surface py-1 shadow-[0_16px_40px_-16px_rgb(32_32_27/0.24)]"
         role="listbox"
       >
         <button
@@ -238,7 +238,7 @@ onBeforeUnmount(() => {
           role="option"
           :aria-selected="index === activeIndex"
           class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors"
-          :class="index === activeIndex ? 'bg-primary-50/60' : 'hover:bg-slate-50'"
+          :class="index === activeIndex ? 'bg-brass-50/60' : 'hover:bg-paper-sunk'"
           @mouseenter="activeIndex = index"
           @click.stop="select(option)"
         >

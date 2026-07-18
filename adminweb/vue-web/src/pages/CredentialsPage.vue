@@ -280,7 +280,7 @@ onMounted(load)
     <section class="ui-card mt-6 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-ink">{{ copy.listTitle }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
           <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
         </div>
         <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ copy.total(definitions.length) }}</span>
@@ -290,10 +290,10 @@ onMounted(load)
           v-for="chip in categoryChips"
           :key="chip.value"
           type="button"
-          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
           :class="categoryFilter === chip.value
-            ? 'bg-primary-600 text-white shadow-sm'
-            : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+            ? 'bg-primary-600 text-white'
+            : 'border border-edge bg-surface text-slate-600 hover:bg-paper-sunk hover:text-slate-900'"
           :aria-pressed="categoryFilter === chip.value"
           @click="toggleCategoryChip(chip.value)"
         >
@@ -324,7 +324,7 @@ onMounted(load)
         <p class="ui-empty-title">{{ t.common.noResults }}</p>
       </div>
       <template v-else>
-        <div class="hidden grid-cols-[minmax(0,1fr)_180px_148px] gap-4 border-b border-edge bg-slate-50/60 px-4 py-3 text-xs font-medium uppercase tracking-wider text-slate-400 md:grid">
+        <div class="hidden grid-cols-[minmax(0,1fr)_180px_148px] gap-4 border-b border-edge bg-paper-sunk px-4 py-3 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 md:grid">
           <span>{{ copy.columns.credential }}</span>
           <span class="text-center">{{ copy.columns.category }}</span>
           <span class="text-right">{{ copy.columns.action }}</span>
@@ -334,7 +334,7 @@ onMounted(load)
             v-for="definition in filteredDefinitions"
             :key="definitionUlid(definition)"
             class="ui-table-row flex w-full cursor-pointer flex-col gap-3 px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/20 md:grid md:grid-cols-[minmax(0,1fr)_180px_148px] md:items-center md:gap-4"
-            :class="mode === 'detail' && definitionUlid(selected) === definitionUlid(definition) ? 'bg-primary-50/60' : ''"
+            :class="mode === 'detail' && definitionUlid(selected) === definitionUlid(definition) ? 'bg-brass-50/60' : ''"
             role="button"
             tabindex="0"
             :title="copy.viewDetails"
@@ -388,18 +388,18 @@ onMounted(load)
                 <div class="grid gap-5">
                   <div class="grid items-start gap-4 md:grid-cols-2">
                     <label class="grid gap-1.5">
-                      <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.labels.name }}</span>
+                      <span class="ui-label"><span class="mr-1 text-danger-600">*</span>{{ copy.labels.name }}</span>
                       <input v-model="name" class="ui-input" maxlength="120" :placeholder="copy.placeholders.name" />
                     </label>
                     <label class="grid gap-1.5">
-                      <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.labels.category }}</span>
+                      <span class="ui-label"><span class="mr-1 text-danger-600">*</span>{{ copy.labels.category }}</span>
                       <select v-model="category" class="ui-input">
                         <option value="" disabled>{{ copy.placeholders.category }}</option>
                         <option v-for="option in categoryOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                       </select>
                     </label>
                     <label class="grid gap-1.5">
-                      <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.labels.respath }}</span>
+                      <span class="ui-label"><span class="mr-1 text-danger-600">*</span>{{ copy.labels.respath }}</span>
                       <input v-model="respath" class="ui-input" maxlength="240" :placeholder="copy.placeholders.respath" @input="onRespathInput" />
                       <span class="text-xs text-slate-400">{{ copy.respathHint }}</span>
                     </label>
@@ -409,10 +409,10 @@ onMounted(load)
                     </label>
                   </div>
                   <label class="grid gap-1.5">
-                    <span class="ui-label"><span class="mr-1 text-red-500">*</span>{{ copy.labels.description }}</span>
+                    <span class="ui-label"><span class="mr-1 text-danger-600">*</span>{{ copy.labels.description }}</span>
                     <textarea v-model="description" class="ui-input min-h-28 py-2.5" maxlength="1000" :placeholder="copy.placeholders.description" />
                   </label>
-                  <div class="rounded-2xl border border-edge p-4">
+                  <div class="rounded-[14px] border border-edge p-4">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-4">
                       <div class="min-w-0">
                         <div class="text-sm font-semibold text-ink">{{ copy.labels.fileConstraints }}</div>
@@ -423,7 +423,7 @@ onMounted(load)
                         {{ copy.addFile }}
                       </button>
                     </div>
-                    <div v-for="(constraint, index) in constraints" :key="index" class="mb-3 grid gap-3 rounded-2xl bg-slate-50 p-3 md:grid-cols-[1fr_170px_100px_auto] md:items-center">
+                    <div v-for="(constraint, index) in constraints" :key="index" class="mb-3 grid gap-3 rounded-[14px] bg-paper-sunk p-3 md:grid-cols-[1fr_170px_100px_auto] md:items-center">
                       <input v-model="constraint.name" class="ui-input" maxlength="120" :placeholder="copy.placeholders.filePurpose" />
                       <select v-model.number="constraint.type" class="ui-input">
                         <option v-for="type in fileTypes" :key="type.value" :value="type.value">{{ type.label }}</option>
@@ -432,7 +432,7 @@ onMounted(load)
                         <input v-model="constraint.is_required" type="checkbox" class="h-4 w-4 accent-primary-600" />
                         {{ copy.required }}
                       </label>
-                      <button class="ui-btn ui-btn-ghost ui-btn-sm text-red-600 hover:bg-red-50 hover:text-red-700" type="button" @click="constraints.splice(index, 1)">
+                      <button class="ui-btn ui-btn-ghost ui-btn-sm text-danger-600 hover:bg-danger-50 hover:text-danger-700" type="button" @click="constraints.splice(index, 1)">
                         <Trash2 class="h-4 w-4" />
                       </button>
                     </div>
@@ -450,33 +450,33 @@ onMounted(load)
                 </div>
                 <div v-else class="space-y-5">
                   <div class="grid gap-4 md:grid-cols-2">
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.name }}</div>
+                    <div class="rounded-[14px] bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.labels.name }}</div>
                       <div class="mt-2 break-all text-sm font-medium text-ink">{{ definitionName(selected) }}</div>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.category }}</div>
+                    <div class="rounded-[14px] bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.labels.category }}</div>
                       <div class="mt-2 break-all text-sm font-medium text-ink">{{ categoryLabel(selected.category) }}</div>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.respath }}</div>
+                    <div class="rounded-[14px] bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.labels.respath }}</div>
                       <div class="mt-2 break-all text-sm font-medium text-ink">{{ selected.respath || "-" }}</div>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.acquisitionMethod }}</div>
+                    <div class="rounded-[14px] bg-paper-sunk p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.labels.acquisitionMethod }}</div>
                       <div class="mt-2 break-all text-sm font-medium text-ink">{{ selected.acquisition_method || "-" }}</div>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-4 md:col-span-2">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.description }}</div>
+                    <div class="rounded-[14px] bg-paper-sunk p-4 md:col-span-2">
+                      <div class="ui-overline text-slate-400">{{ copy.labels.description }}</div>
                       <div class="mt-2 break-all text-sm font-medium text-ink">{{ selected.description || "-" }}</div>
                     </div>
                   </div>
 
-                  <div class="rounded-2xl bg-slate-50 p-4">
+                  <div class="rounded-[14px] bg-paper-sunk p-4">
                     <div class="mb-3 text-sm font-semibold text-ink">{{ copy.labels.requiredFiles }}</div>
                     <div v-if="!fileConstraints(selected).length" class="text-sm text-slate-500">{{ copy.noFileConstraints }}</div>
                     <div v-else class="grid gap-3 md:grid-cols-2">
-                      <div v-for="constraint in fileConstraints(selected)" :key="String(constraint.name)" class="rounded-[10px] border border-edge bg-white p-4">
+                      <div v-for="constraint in fileConstraints(selected)" :key="String(constraint.name)" class="rounded-[9px] border border-edge bg-surface p-4">
                         <div class="text-sm font-medium text-ink">{{ constraint.name || copy.unnamedFile }}</div>
                         <div class="mt-1 text-sm text-slate-500">
                           {{ copy.fileTypePrefix }} {{ fileTypeLabel(constraint.type) }}
@@ -499,7 +499,7 @@ onMounted(load)
               </template>
             </section>
 
-            <div v-if="mode === 'create'" class="flex shrink-0 flex-col justify-end gap-3 border-t border-hairline bg-white px-4 py-4 sm:flex-row md:px-6">
+            <div v-if="mode === 'create'" class="flex shrink-0 flex-col justify-end gap-3 border-t border-hairline bg-surface px-4 py-4 sm:flex-row md:px-6">
               <button class="ui-btn ui-btn-secondary" type="button" :disabled="creating" @click="closeDetail">{{ copy.cancel }}</button>
               <button class="ui-btn ui-btn-primary sm:min-w-[180px]" type="button" :disabled="creating" @click="createDefinition">
                 <Loader2 v-if="creating" class="h-4 w-4 animate-spin" />

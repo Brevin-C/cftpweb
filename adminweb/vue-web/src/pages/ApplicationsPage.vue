@@ -393,10 +393,10 @@ onBeforeUnmount(() => {
         v-for="option in statusOptions"
         :key="option.value || 'all'"
         type="button"
-        class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+        class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
         :class="statusFilter === option.value
-          ? 'bg-primary-600 text-white shadow-sm'
-          : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+          ? 'bg-primary-600 text-white'
+          : 'border border-edge bg-surface text-slate-600 hover:border-slate-300 hover:bg-paper-sunk hover:text-slate-900'"
         :aria-pressed="statusFilter === option.value"
         @click="statusFilter = option.value"
       >
@@ -434,7 +434,7 @@ onBeforeUnmount(() => {
             v-for="app in applications"
             :key="`queue-${appUlid(app)}`"
             class="ui-table-row group flex w-full cursor-pointer items-start gap-3 px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
-            :class="appUlid(selected) === appUlid(app) ? 'bg-primary-50/60' : ''"
+            :class="appUlid(selected) === appUlid(app) ? 'bg-brass-50' : ''"
             role="button"
             tabindex="0"
             @click="selectApplication(app)"
@@ -448,7 +448,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="flex shrink-0 flex-col items-end gap-2">
               <span class="ui-badge" :class="badgeClass(status(app))">{{ applicationLabel(status(app)) }}</span>
-              <ChevronRight class="h-4 w-4 text-slate-300 transition-colors duration-150 group-hover:text-slate-400" />
+              <ChevronRight class="h-4 w-4 text-slate-300 transition-colors duration-200 group-hover:text-slate-400" />
             </div>
           </div>
         </div>
@@ -518,7 +518,7 @@ onBeforeUnmount(() => {
                 <h3 class="text-sm font-semibold text-ink">{{ copy.tabs.files }}</h3>
                 <span class="tnum ui-badge bg-slate-100 text-slate-600">{{ selectedFiles.length }}</span>
               </div>
-              <div v-if="detailLoading && !selectedFiles.length" class="mt-3 flex items-center gap-2 rounded-2xl bg-slate-50 p-5 text-sm text-slate-500">
+              <div v-if="detailLoading && !selectedFiles.length" class="mt-3 flex items-center gap-2 rounded-[12px] border border-hairline bg-paper-sunk p-5 text-sm text-slate-500">
                 <Loader2 class="h-4 w-4 animate-spin" />
                 {{ copy.filesLoading }}
               </div>
@@ -529,7 +529,7 @@ onBeforeUnmount(() => {
                 <p class="ui-empty-title">{{ copy.noFiles }}</p>
               </div>
               <div v-else class="mt-3 space-y-3">
-                <div v-for="file in selectedFiles" :key="`panel-${String(file.file_hash || file.file_name || file.name)}`" class="rounded-2xl border border-edge p-4">
+                <div v-for="file in selectedFiles" :key="`panel-${String(file.file_hash || file.file_name || file.name)}`" class="rounded-[12px] border border-edge p-4">
                   <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                     <div class="min-w-0">
                       <div class="flex items-center gap-2">
@@ -565,7 +565,7 @@ onBeforeUnmount(() => {
                         <Download v-else class="h-4 w-4 text-slate-400" />
                         {{ copy.download }}
                       </button>
-                      <span v-else class="ui-badge bg-amber-50 text-amber-700">{{ copy.missingLink }}</span>
+                      <span v-else class="ui-badge bg-warning-50 text-warning-700">{{ copy.missingLink }}</span>
                     </div>
                   </div>
                 </div>
@@ -574,7 +574,7 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Sticky audit action bar -->
-          <div v-if="!isApprovedSelected" class="shrink-0 border-t border-hairline bg-white/95 px-4 py-3.5 backdrop-blur md:px-5">
+          <div v-if="!isApprovedSelected" class="shrink-0 border-t border-hairline bg-surface/95 px-4 py-3.5 backdrop-blur md:px-5">
             <p class="text-xs text-slate-500">{{ copy.auditHint }}</p>
             <textarea
               v-model="auditRemark"
@@ -647,7 +647,7 @@ onBeforeUnmount(() => {
             v-for="app in applications"
             :key="appUlid(app)"
             class="ui-table-row flex w-full cursor-pointer flex-col px-4 py-4 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20 md:grid md:grid-cols-[minmax(0,1fr)_160px_170px_112px] md:items-center md:gap-4 md:py-3.5"
-            :class="appUlid(selected) === appUlid(app) ? 'bg-primary-50/60' : ''"
+            :class="appUlid(selected) === appUlid(app) ? 'bg-brass-50' : ''"
             role="button"
             tabindex="0"
             @click="selectApplication(app)"
@@ -762,7 +762,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div v-else-if="activeTab === 'files'" class="space-y-4">
-                  <div v-if="detailLoading" class="flex items-center gap-2 rounded-2xl bg-slate-50 p-5 text-sm text-slate-500">
+                  <div v-if="detailLoading" class="flex items-center gap-2 rounded-[12px] border border-hairline bg-paper-sunk p-5 text-sm text-slate-500">
                     <Loader2 class="h-4 w-4 animate-spin" />
                     {{ copy.filesLoading }}
                   </div>
@@ -772,7 +772,7 @@ onBeforeUnmount(() => {
                     </div>
                     <p class="ui-empty-title">{{ copy.noFiles }}</p>
                   </div>
-                  <div v-for="file in selectedFiles" v-else :key="String(file.file_hash || file.file_name || file.name)" class="rounded-2xl border border-edge p-4 md:p-5">
+                  <div v-for="file in selectedFiles" v-else :key="String(file.file_hash || file.file_name || file.name)" class="rounded-[12px] border border-edge p-4 md:p-5">
                     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                       <div class="min-w-0">
                         <div class="flex items-center gap-2">
@@ -808,14 +808,14 @@ onBeforeUnmount(() => {
                           <Download v-else class="h-4 w-4 text-slate-400" />
                           {{ copy.download }}
                         </button>
-                        <span v-else class="ui-badge w-full justify-center bg-amber-50 text-amber-700 sm:w-auto">{{ copy.missingLink }}</span>
+                        <span v-else class="ui-badge w-full justify-center bg-warning-50 text-warning-700 sm:w-auto">{{ copy.missingLink }}</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 <div v-else-if="activeTab === 'audit'" class="space-y-4">
-                  <div class="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
+                  <div class="rounded-[12px] border border-hairline bg-paper-sunk p-4 text-sm text-slate-600">
                     {{ copy.auditHint }}
                   </div>
                   <textarea

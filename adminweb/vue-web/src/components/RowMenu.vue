@@ -86,7 +86,7 @@ onBeforeUnmount(() => {
     <Transition name="menu">
       <div
         v-if="open"
-        class="absolute right-0 top-full z-30 mt-1.5 min-w-[10rem] overflow-hidden rounded-xl border border-edge bg-white py-1 shadow-lg shadow-slate-900/5"
+        class="absolute right-0 top-full z-30 mt-1.5 min-w-[10rem] overflow-hidden rounded-[12px] border border-edge bg-surface py-1 shadow-[0_16px_40px_-16px_rgb(32_32_27/0.24)]"
         role="menu"
       >
         <template v-for="(item, index) in safeItems" :key="item.key">
@@ -95,7 +95,7 @@ onBeforeUnmount(() => {
             type="button"
             role="menuitem"
             class="flex w-full items-center gap-2 whitespace-nowrap px-3 py-2 text-left text-sm transition-colors disabled:pointer-events-none disabled:opacity-50"
-            :class="item.danger ? 'text-danger-600 hover:bg-danger-50' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'"
+            :class="item.danger ? 'text-danger-600 hover:bg-danger-50' : 'text-slate-600 hover:bg-paper-sunk hover:text-slate-900'"
             :disabled="item.disabled"
             @click.stop="onSelect(item)"
           >

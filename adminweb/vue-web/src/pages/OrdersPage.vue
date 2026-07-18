@@ -415,10 +415,10 @@ onMounted(() => load(1))
           v-for="chip in statusChips"
           :key="chip.value"
           type="button"
-          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
           :class="orderStatus === chip.value
-            ? 'bg-primary-600 text-white shadow-sm'
-            : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+            ? 'bg-primary-600 text-white'
+            : 'border border-edge bg-surface text-slate-600 hover:border-slate-300 hover:bg-paper-sunk hover:text-slate-900'"
           :aria-pressed="orderStatus === chip.value"
           @click="setOrderStatus(chip.value)"
         >
@@ -435,7 +435,7 @@ onMounted(() => load(1))
         </div>
         <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ copy.totalPrefix }} {{ total }} {{ copy.totalSuffix }}</span>
       </div>
-      <div class="hidden grid-cols-[minmax(0,1fr)_160px_140px_150px_170px_112px] gap-4 border-b border-edge bg-slate-50/60 px-4 py-3 text-xs font-medium uppercase tracking-wider text-slate-400 md:grid">
+      <div class="ui-table-head hidden grid-cols-[minmax(0,1fr)_160px_140px_150px_170px_112px] gap-4 px-4 py-3 md:grid">
         <span>{{ copy.columns.order }}</span>
         <span>{{ copy.columns.candidate }}</span>
         <span class="text-right">{{ copy.columns.amount }}</span>
@@ -474,7 +474,7 @@ onMounted(() => load(1))
           v-for="order in orders"
           :key="orderUlid(order)"
           class="ui-table-row flex cursor-pointer flex-col gap-3 px-4 py-4 md:grid md:grid-cols-[minmax(0,1fr)_160px_140px_150px_170px_112px] md:items-center md:gap-4 md:py-3.5"
-          :class="orderUlid(selected) === orderUlid(order) ? 'bg-primary-50/60' : ''"
+          :class="orderUlid(selected) === orderUlid(order) ? 'bg-brass-50' : ''"
           role="button"
           tabindex="0"
           @click="selectOrder(order)"
@@ -512,7 +512,7 @@ onMounted(() => load(1))
           </div>
           <div class="border-t border-hairline pt-3 text-right md:border-0 md:pt-0">
             <button
-              class="inline-flex w-full items-center justify-center gap-1 rounded-[10px] border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-primary-700 transition-colors hover:bg-primary-50 md:w-auto md:border-0 md:bg-transparent md:p-0 md:hover:bg-transparent md:hover:text-primary-600"
+              class="inline-flex w-full items-center justify-center gap-1 rounded-[9px] border border-edge bg-surface px-3 py-2 text-sm font-medium text-primary-700 transition-colors hover:bg-paper-sunk md:w-auto md:border-0 md:bg-transparent md:p-0 md:hover:bg-transparent md:hover:text-primary-600"
               type="button"
               @click.stop="selectOrder(order)"
             >
@@ -574,10 +574,10 @@ onMounted(() => load(1))
 
             <main class="min-h-0 flex-1 overflow-y-auto p-4 md:h-[60vh] md:min-h-[360px] md:max-h-[620px] md:p-6">
               <div v-if="activeTab === 'summary'" class="space-y-5">
-                <div class="rounded-2xl bg-primary-50 p-4 md:p-5">
+                <div class="rounded-[14px] border border-hairline bg-paper-sunk p-4 md:p-5">
                   <div class="flex flex-wrap items-start justify-between gap-4">
                     <div class="min-w-0">
-                      <div class="text-xs font-medium text-primary-700">{{ copy.currentOrder }}</div>
+                      <div class="ui-overline text-slate-400">{{ copy.currentOrder }}</div>
                       <div class="mt-1 break-words text-base font-semibold text-ink md:truncate">{{ productName(selected) }}</div>
                       <div class="mt-2 flex flex-wrap items-center gap-2">
                         <span class="ui-badge" :class="badgeClass(status(selected))">
@@ -589,8 +589,8 @@ onMounted(() => load(1))
                       </div>
                     </div>
                     <div class="ui-card w-full px-5 py-4 text-left sm:w-auto sm:text-right">
-                      <div class="text-xs font-medium text-slate-400">{{ copy.orderAmount }}</div>
-                      <div class="tnum mt-1 text-2xl font-bold text-primary-700">{{ amountText(selected) }}</div>
+                      <div class="ui-overline text-slate-400">{{ copy.orderAmount }}</div>
+                      <div class="ui-stat-value mt-1.5 text-[26px] text-brass-700">{{ amountText(selected) }}</div>
                     </div>
                   </div>
                 </div>
@@ -598,7 +598,7 @@ onMounted(() => load(1))
                   <div
                     v-for="field in orderSummaryFields"
                     :key="field.label"
-                    class="rounded-2xl bg-slate-50 p-4"
+                    class="rounded-[12px] border border-hairline bg-paper-sunk p-4"
                   >
                     <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ field.label }}</div>
                     <div v-if="field.kind === 'ulid'" class="mt-2">
@@ -641,7 +641,7 @@ onMounted(() => load(1))
                     <div
                       v-for="field in businessSummaryFields"
                       :key="field.label"
-                      class="rounded-2xl bg-slate-50 p-4"
+                      class="rounded-[12px] border border-hairline bg-paper-sunk p-4"
                     >
                       <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ field.label }}</div>
                       <div v-if="isUlidLike(field.value)" class="mt-2">
@@ -660,13 +660,13 @@ onMounted(() => load(1))
               </div>
 
               <div v-else-if="activeTab === 'actions'" class="space-y-4">
-                <div class="rounded-2xl bg-slate-50 p-5">
-                  <div class="text-base font-semibold text-ink">{{ copy.actionsTitle }}</div>
+                <div class="rounded-[12px] border border-hairline bg-paper-sunk p-5">
+                  <div class="text-[15px] font-semibold text-ink">{{ copy.actionsTitle }}</div>
                   <p class="mt-2 text-sm text-slate-600">
                     {{ copy.actionsDescription }}
                   </p>
                 </div>
-                <section class="rounded-2xl border border-danger-200 bg-danger-50/40 p-4 md:p-5">
+                <section class="rounded-[12px] border border-danger-200 bg-danger-50/40 p-4 md:p-5">
                   <h3 class="flex items-center gap-2 text-sm font-semibold text-danger-600">
                     <TriangleAlert class="h-4 w-4" />
                     {{ t.common.dangerZone }}
@@ -701,7 +701,7 @@ onMounted(() => load(1))
           </div>
           <main class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
             <p class="text-sm text-slate-600">{{ copy.confirmDescription }}</p>
-            <div class="mt-4 rounded-2xl bg-slate-50 p-4">
+            <div class="mt-4 rounded-[12px] border border-hairline bg-paper-sunk p-4">
               <div class="text-sm font-medium text-ink">{{ productName(selected) }}</div>
               <div class="mt-1.5">
                 <UlidChip :value="bizRef(selected)" />

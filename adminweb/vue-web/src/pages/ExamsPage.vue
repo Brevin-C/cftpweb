@@ -409,10 +409,10 @@ onMounted(() => {
               v-for="chip in statusOptions"
               :key="`flow-${chip.value}`"
               type="button"
-              class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
               :class="statusFilter === chip.value
-                ? 'bg-primary-600 text-white shadow-sm'
-                : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+                ? 'bg-primary-600 text-white'
+                : 'border border-edge bg-surface text-slate-600 hover:bg-paper-sunk hover:text-slate-900'"
               :aria-pressed="statusFilter === chip.value"
               @click="setFlowStatus(chip.value)"
             >
@@ -427,10 +427,10 @@ onMounted(() => {
               v-for="chip in resultOptions"
               :key="`result-${chip.value}`"
               type="button"
-              class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
               :class="resultStatusFilter === chip.value
-                ? 'bg-primary-600 text-white shadow-sm'
-                : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+                ? 'bg-primary-600 text-white'
+                : 'border border-edge bg-surface text-slate-600 hover:bg-paper-sunk hover:text-slate-900'"
               :aria-pressed="resultStatusFilter === chip.value"
               @click="setResultStatus(chip.value)"
             >
@@ -499,7 +499,7 @@ onMounted(() => {
     <section class="ui-card mt-4 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-ink">{{ copy.listTitle }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
           <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
         </div>
         <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ copy.totalText(total) }}</span>
@@ -524,8 +524,8 @@ onMounted(() => {
           <article
             v-for="exam in exams"
             :key="examUlid(exam)"
-            class="cursor-pointer px-4 py-4 transition-colors hover:bg-primary-50/40"
-            :class="examUlid(exam) === selectedExamUlid ? 'bg-primary-50/60' : ''"
+            class="cursor-pointer px-4 py-4 transition-colors hover:bg-brass-50/40"
+            :class="examUlid(exam) === selectedExamUlid ? 'bg-brass-50' : ''"
             role="button"
             tabindex="0"
             :aria-label="copy.viewDetails"
@@ -616,7 +616,7 @@ onMounted(() => {
                 v-for="exam in exams"
                 :key="examUlid(exam)"
                 class="ui-table-row cursor-pointer"
-                :class="examUlid(exam) === selectedExamUlid ? 'bg-primary-50/60' : ''"
+                :class="examUlid(exam) === selectedExamUlid ? 'bg-brass-50' : ''"
                 role="button"
                 tabindex="0"
                 :aria-label="copy.viewDetails"
@@ -705,10 +705,10 @@ onMounted(() => {
                 <div class="skeleton h-12 w-3/5" />
               </div>
               <div v-else-if="selectedSummary" class="space-y-4 p-4 md:space-y-5 md:p-6">
-                <div class="rounded-2xl bg-primary-50 p-4 md:p-5">
+                <div class="rounded-[14px] bg-primary-50 p-4 md:p-5">
                   <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
-                      <p class="text-xs font-medium uppercase tracking-wider text-primary-600">{{ copy.currentExam }}</p>
+                      <p class="ui-overline text-primary-600">{{ copy.currentExam }}</p>
                       <h3 class="mt-1 break-all text-lg font-semibold text-ink md:text-xl">{{ field(detail || selectedSummary, ["exam_code", "exam_ulid"]) }}</h3>
                       <div class="mt-1.5"><UlidChip :value="selectedExamUlid" /></div>
                     </div>
@@ -719,11 +719,11 @@ onMounted(() => {
                 </div>
 
                 <div class="grid gap-4 2xl:grid-cols-2">
-                  <article class="rounded-2xl border border-edge p-4 md:p-5">
-                    <h4 class="text-base font-semibold text-ink">{{ copy.sections.ownership }}</h4>
+                  <article class="rounded-[14px] border border-edge p-4 md:p-5">
+                    <h4 class="text-[15px] font-semibold text-ink">{{ copy.sections.ownership }}</h4>
                     <dl class="mt-4 grid gap-4">
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.pipeline }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.pipeline }}</dt>
                         <dd class="m-0 mt-1 flex flex-wrap items-center gap-2">
                           <UlidChip :value="rawField(detail, ['pipeline_ulid'])" />
                           <RouterLink
@@ -738,31 +738,31 @@ onMounted(() => {
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.courseUnit }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.courseUnit }}</dt>
                         <dd class="m-0 mt-1">
                           <UlidChip :value="rawField(detail, ['course_unit_ulid'])" />
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.certification }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.certification }}</dt>
                         <dd class="m-0 mt-1 break-words text-sm font-medium text-ink">{{ field(detail, ["certification_name"]) }}</dd>
                       </div>
                     </dl>
                   </article>
 
-                  <article class="rounded-2xl border border-edge p-4 md:p-5">
-                    <h4 class="text-base font-semibold text-ink">{{ copy.sections.candidate }}</h4>
+                  <article class="rounded-[14px] border border-edge p-4 md:p-5">
+                    <h4 class="text-[15px] font-semibold text-ink">{{ copy.sections.candidate }}</h4>
                     <dl class="mt-4 grid gap-4 sm:grid-cols-2">
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.name }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.name }}</dt>
                         <dd class="m-0 mt-1 break-words text-sm font-medium text-ink">{{ candidateName }}</dd>
                       </div>
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.email }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.email }}</dt>
                         <dd class="m-0 mt-1 break-all text-sm font-medium text-ink">{{ field(detail || selectedSummary, ["candidate_email"]) }}</dd>
                       </div>
                       <div class="sm:col-span-2">
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.candidateUlid }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.candidateUlid }}</dt>
                         <dd class="m-0 mt-1">
                           <UlidChip :value="detailCandidateUlid" />
                         </dd>
@@ -772,55 +772,55 @@ onMounted(() => {
                 </div>
 
                 <div class="grid gap-4 2xl:grid-cols-2">
-                  <article class="rounded-2xl border border-edge p-4 md:p-5">
-                    <h4 class="text-base font-semibold text-ink">{{ copy.sections.appointment }}</h4>
+                  <article class="rounded-[14px] border border-edge p-4 md:p-5">
+                    <h4 class="text-[15px] font-semibold text-ink">{{ copy.sections.appointment }}</h4>
                     <dl class="mt-4 grid gap-4 sm:grid-cols-2">
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.confirmationNumber }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.confirmationNumber }}</dt>
                         <dd class="m-0 mt-1">
                           <UlidChip :value="rawField(detail || selectedSummary, ['confirmation_number'])" />
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.site }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.site }}</dt>
                         <dd class="m-0 mt-1 break-words text-sm font-medium text-ink">{{ field(detail || selectedSummary, ["site_name"]) }}</dd>
                       </div>
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.startTime }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.startTime }}</dt>
                         <dd class="tnum m-0 mt-1 text-sm font-medium text-ink">{{ formatDate(String((detail || selectedSummary)?.appointment_start_time || "")) || "-" }}</dd>
                       </div>
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.endTime }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.endTime }}</dt>
                         <dd class="tnum m-0 mt-1 text-sm font-medium text-ink">{{ formatDate(String((detail || selectedSummary)?.appointment_end_time || "")) || "-" }}</dd>
                       </div>
                     </dl>
                   </article>
 
-                  <article class="rounded-2xl border border-edge p-4 md:p-5">
-                    <h4 class="flex items-center gap-2 text-base font-semibold text-ink">
+                  <article class="rounded-[14px] border border-edge p-4 md:p-5">
+                    <h4 class="flex items-center gap-2 text-[15px] font-semibold text-ink">
                       {{ copy.sections.result }}
                       <CheckCircle2 v-if="(result || detail)?.is_passed === true" class="h-4 w-4 text-success-600" />
                     </h4>
                     <dl class="mt-4 grid gap-4 sm:grid-cols-3">
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.resultStatus }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.resultStatus }}</dt>
                         <dd class="m-0 mt-1 text-sm font-medium text-ink">{{ resultStatusLabel((result || detail || selectedSummary)?.result_status, (result || detail || selectedSummary)?.is_passed) }}</dd>
                       </div>
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.totalScore }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.totalScore }}</dt>
                         <dd class="tnum m-0 mt-1 text-sm font-medium text-ink">{{ field(result || detail, ["total_score"]) }}</dd>
                       </div>
                       <div>
-                        <dt class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.labels.passed }}</dt>
+                        <dt class="ui-overline text-slate-400">{{ copy.labels.passed }}</dt>
                         <dd class="m-0 mt-1 text-sm font-medium text-ink">{{ (result || detail)?.is_passed === true ? copy.yes : (result || detail)?.is_passed === false ? copy.no : "-" }}</dd>
                       </div>
                     </dl>
                   </article>
                 </div>
 
-                <article class="rounded-2xl border border-edge">
+                <article class="rounded-[14px] border border-edge">
                   <div class="border-b border-hairline px-4 py-4 md:px-5">
-                    <h4 class="text-base font-semibold text-ink">{{ copy.sections.transitions }}</h4>
+                    <h4 class="text-[15px] font-semibold text-ink">{{ copy.sections.transitions }}</h4>
                     <p class="mt-1 text-sm text-slate-500">{{ copy.transitionsDescription }}</p>
                   </div>
                   <div v-if="!sortedTransitions.length" class="ui-empty">

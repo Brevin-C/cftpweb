@@ -108,6 +108,9 @@ const summaryCards = computed(() => [
   { label: copy.value.summary.students, value: data.value?.candidate_total ?? 0, tone: "text-primary-700", icon: Users },
   { label: copy.value.summary.members, value: userStats.value.members, tone: "text-info-600", icon: Users },
 ])
+// 编辑式版面：最重要指标 = 主 KPI（衬线特大数字），其余排成账簿式指标条
+const mainKpi = computed(() => summaryCards.value[0])
+const ledgerStats = computed(() => summaryCards.value.slice(1))
 
 // 今日待办：/api/system/reddots 计数卡（计数 > 0 才显示），点击直达对应模块
 const todoCards = computed(() => [
@@ -151,7 +154,7 @@ function stageLabel(stageId: string) {
 function roleBadgeClass(role: string) {
   const normalized = role.toLowerCase()
   if (normalized.includes("admin")) return "bg-primary-50 text-primary-700"
-  if (normalized.includes("student")) return "bg-emerald-50 text-emerald-700"
+  if (normalized.includes("student")) return "bg-success-50 text-success-700"
   return "bg-slate-100 text-slate-600"
 }
 
@@ -165,8 +168,8 @@ function roleLabel(role: string) {
 
 function userStatusClass(status: string) {
   const normalized = status.toLowerCase()
-  if (normalized === "active") return "bg-emerald-50 text-emerald-700"
-  if (normalized === "inactive") return "bg-amber-50 text-amber-700"
+  if (normalized === "active") return "bg-success-50 text-success-700"
+  if (normalized === "inactive") return "bg-warning-50 text-warning-700"
   return "bg-slate-100 text-slate-600"
 }
 
@@ -273,9 +276,9 @@ watch([keyword, roleFilter, statusFilter], () => {
     </header>
 
     <!-- Today todos: reddots counters, deep links into modules -->
-    <section v-if="todoCards.length" class="mt-6">
-      <div class="flex items-center gap-2">
-        <h2 class="text-base font-semibold text-ink">{{ common.todayTodos }}</h2>
+    <section v-if="todoCards.length" class="mt-8">
+      <div class="flex items-center gap-2.5">
+        <h2 class="text-[15px] font-semibold text-ink">{{ common.todayTodos }}</h2>
         <span class="tnum ui-badge bg-slate-100 text-slate-600">{{ todoTotal }}</span>
       </div>
       <div class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-6">
@@ -287,21 +290,48 @@ watch([keyword, roleFilter, statusFilter], () => {
           :title="card.label"
         >
           <div class="flex items-center justify-between gap-2">
-            <p class="truncate text-sm font-medium text-slate-500">{{ card.label }}</p>
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-warning-50 text-warning-600">
+            <p class="ui-overline truncate text-slate-400">{{ card.label }}</p>
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-edge text-brass-600">
               <component :is="card.icon" class="h-4 w-4" />
             </span>
           </div>
           <div class="mt-3 flex items-end justify-between gap-2">
-            <p class="tnum text-3xl font-bold text-ink">{{ card.count }}</p>
-            <ArrowUpRight class="mb-1 h-4 w-4 shrink-0 text-slate-300 transition-colors duration-150 group-hover:text-primary-600" />
+            <p class="ui-stat-value text-[28px]">{{ card.count }}</p>
+            <ArrowUpRight class="mb-1 h-4 w-4 shrink-0 text-slate-300 transition-colors duration-200 group-hover:text-primary-600" />
           </div>
         </RouterLink>
       </div>
     </section>
 
+    <!-- Overview: 主 KPI（衬线特大数字）+ 账簿式指标条（发丝线分隔） -->
+    <section class="grid gap-4 lg:grid-cols-[1.05fr_2fr]" :class="todoCards.length ? 'mt-4' : 'mt-6'">
+      <!-- Primary KPI -->
+      <article class="ui-card flex flex-col justify-between gap-6 p-6 md:p-7">
+        <div class="flex items-start justify-between gap-3">
+          <p class="ui-overline">{{ mainKpi.label }}</p>
+          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge text-primary-600">
+            <component :is="mainKpi.icon" class="h-4 w-4" />
+          </span>
+        </div>
+        <p class="ui-stat-value text-[44px] md:text-[54px]">{{ mainKpi.value }}</p>
+      </article>
+
+      <!-- Ledger metric strip -->
+      <article class="ui-card overflow-hidden">
+        <div class="grid h-full grid-cols-2 gap-px bg-hairline md:grid-cols-4">
+          <div v-for="stat in ledgerStats" :key="stat.label" class="flex flex-col justify-between gap-4 bg-surface p-5">
+            <div class="flex items-center gap-2 text-slate-400">
+              <component :is="stat.icon" class="h-4 w-4 shrink-0" />
+              <p class="ui-overline truncate text-slate-400">{{ stat.label }}</p>
+            </div>
+            <p class="ui-stat-value text-[26px]">{{ stat.value }}</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
     <!-- Profile completion -->
-    <section class="ui-card px-5 py-4" :class="todoCards.length ? 'mt-4' : 'mt-6'">
+    <section class="ui-card mt-4 px-5 py-4">
       <div class="mb-2.5 flex items-center justify-between text-sm">
         <span class="font-medium text-slate-600">{{ copy.profileCompletion }}</span>
         <span class="tnum font-semibold text-primary-700">{{ profileCompletion }}%</span>
@@ -311,25 +341,12 @@ watch([keyword, roleFilter, statusFilter], () => {
       </div>
     </section>
 
-    <!-- Stat cards -->
-    <section class="mt-4 grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5">
-      <article v-for="card in summaryCards" :key="card.label" class="ui-card p-4 md:p-5">
-        <div class="flex items-center justify-between gap-2">
-          <p class="truncate text-sm font-medium text-slate-500">{{ card.label }}</p>
-          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-slate-50 text-slate-400">
-            <component :is="card.icon" class="h-4 w-4" />
-          </span>
-        </div>
-        <p class="tnum mt-3 text-3xl font-bold" :class="card.tone">{{ card.value }}</p>
-      </article>
-    </section>
-
     <!-- User management -->
     <section class="ui-card mt-4 overflow-hidden">
       <div class="border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div class="min-w-0">
-            <h2 class="text-base font-semibold text-ink">{{ copy.userManagement }}</h2>
+            <h2 class="text-[15px] font-semibold text-ink">{{ copy.userManagement }}</h2>
             <p class="mt-1 text-sm text-slate-500">{{ copy.userManagementHint }}</p>
           </div>
           <span class="tnum ui-badge bg-slate-100 text-slate-600">{{ copy.userPageText(userPage, userTotal) }}</span>
@@ -415,7 +432,7 @@ watch([keyword, roleFilter, statusFilter], () => {
               <div class="flex items-center justify-between gap-4 py-2">
                 <dt class="shrink-0 text-xs font-medium text-slate-400">{{ copy.table.emailVerified }}</dt>
                 <dd class="m-0">
-                  <span class="ui-badge" :class="user.email_verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">
+                  <span class="ui-badge" :class="user.email_verified ? 'bg-success-50 text-success-700' : 'bg-warning-50 text-warning-700'">
                     {{ user.email_verified ? copy.verified : copy.unverified }}
                   </span>
                 </dd>
@@ -485,7 +502,7 @@ watch([keyword, roleFilter, statusFilter], () => {
                   <span class="ui-badge" :class="userStatusClass(user.status)">{{ userStatusLabel(user.status) }}</span>
                 </td>
                 <td class="w-28 whitespace-nowrap px-4 py-3.5">
-                  <span class="ui-badge" :class="user.email_verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">
+                  <span class="ui-badge" :class="user.email_verified ? 'bg-success-50 text-success-700' : 'bg-warning-50 text-warning-700'">
                     {{ user.email_verified ? copy.verified : copy.unverified }}
                   </span>
                 </td>
@@ -518,7 +535,7 @@ watch([keyword, roleFilter, statusFilter], () => {
       <article class="ui-card overflow-hidden">
         <div class="flex items-center justify-between gap-4 border-b border-hairline px-6 py-5">
           <div class="min-w-0">
-            <h2 class="text-base font-semibold text-ink">{{ copy.stageDistribution }}</h2>
+            <h2 class="text-[15px] font-semibold text-ink">{{ copy.stageDistribution }}</h2>
             <p class="mt-1 text-sm text-slate-500">{{ copy.stageDistributionHint }}</p>
           </div>
           <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ totalPipelines }} {{ copy.pipelines }}</span>
@@ -541,8 +558,8 @@ watch([keyword, roleFilter, statusFilter], () => {
               </span>
             </div>
             <div class="shrink-0 text-right">
-              <p class="tnum text-3xl font-bold text-ink">{{ item.count }}</p>
-              <p class="text-xs text-slate-400">{{ copy.peoplePipelines }}</p>
+              <p class="ui-stat-value text-[28px]">{{ item.count }}</p>
+              <p class="mt-1 text-xs text-slate-400">{{ copy.peoplePipelines }}</p>
             </div>
           </div>
         </div>
@@ -551,27 +568,27 @@ watch([keyword, roleFilter, statusFilter], () => {
       <article class="ui-card p-6">
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0">
-            <h2 class="text-base font-semibold text-ink">{{ copy.businessOverview }}</h2>
+            <h2 class="text-[15px] font-semibold text-ink">{{ copy.businessOverview }}</h2>
             <p class="mt-1 text-sm text-slate-500">{{ copy.businessOverviewHint }}</p>
           </div>
-          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-slate-50 text-slate-400">
+          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge text-slate-400">
             <BarChart3 class="h-4 w-4" />
           </span>
         </div>
         <div class="mt-6 grid gap-4 sm:grid-cols-2">
-          <div class="rounded-2xl bg-slate-50 p-5">
+          <div class="rounded-[12px] border border-hairline bg-paper-sunk p-5">
             <div class="flex items-center gap-2 text-slate-500">
               <Users class="h-4 w-4 text-slate-400" />
-              <span class="text-sm font-medium">{{ copy.candidatesTotal }}</span>
+              <span class="ui-overline text-slate-400">{{ copy.candidatesTotal }}</span>
             </div>
-            <p class="tnum mt-4 text-3xl font-bold text-ink">{{ data?.candidate_total ?? "-" }}</p>
+            <p class="ui-stat-value mt-4 text-[30px]">{{ data?.candidate_total ?? "-" }}</p>
           </div>
-          <div class="rounded-2xl bg-slate-50 p-5">
+          <div class="rounded-[12px] border border-hairline bg-paper-sunk p-5">
             <div class="flex items-center gap-2 text-slate-500">
               <CreditCard class="h-4 w-4 text-slate-400" />
-              <span class="text-sm font-medium">{{ copy.todayRevenue }}</span>
+              <span class="ui-overline text-slate-400">{{ copy.todayRevenue }}</span>
             </div>
-            <p class="tnum mt-4 text-2xl font-bold text-ink">{{ revenueText }}</p>
+            <p class="ui-stat-value mt-4 text-[22px] text-brass-700">{{ revenueText }}</p>
             <p class="tnum mt-2 text-sm text-slate-500">{{ copy.paidOrders(totalPaidOrders) }}</p>
           </div>
         </div>

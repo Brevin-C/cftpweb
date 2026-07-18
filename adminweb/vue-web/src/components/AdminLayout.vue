@@ -172,7 +172,7 @@ onUnmounted(() => {
   <div class="min-h-screen bg-canvas text-ink">
     <button
       v-if="!mobileNavOpen"
-      class="fixed left-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-[10px] border border-slate-200 bg-white text-slate-600 shadow-sm transition-colors hover:bg-slate-50 md:hidden"
+      class="fixed left-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-[9px] border border-edge bg-surface text-slate-600 shadow-[0_1px_2px_rgb(32_32_27/0.05)] transition-colors hover:bg-paper-sunk md:hidden"
       type="button"
       aria-label="打开菜单"
       @click="mobileNavOpen = true"
@@ -191,26 +191,25 @@ onUnmounted(() => {
     </Transition>
 
     <aside
-      class="fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-edge bg-white transition-all duration-200 md:z-30"
+      class="fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-edge bg-paper-sunk transition-all duration-200 md:z-30"
       :class="[
-        mobileNavOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0',
+        mobileNavOpen ? 'translate-x-0 shadow-[0_24px_60px_-24px_rgb(32_32_27/0.35)]' : '-translate-x-full md:translate-x-0',
         collapsed ? 'md:w-[76px]' : 'md:w-[264px]',
       ]"
     >
-      <!-- Brand -->
-      <div class="flex h-16 shrink-0 items-center gap-3 border-b border-hairline px-4">
+      <!-- Brand — 精工字标：1px 描边小方内衬线 C + 衬线字标 -->
+      <div class="flex h-16 shrink-0 items-center gap-3 border-b border-edge px-4">
         <div
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white shadow-sm"
-          style="background: linear-gradient(135deg, #6366f1, #8b5cf6)"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border border-edge bg-surface"
         >
-          <GraduationCap class="h-5 w-5" />
+          <span class="font-display text-[19px] font-medium leading-none text-primary-700">C</span>
         </div>
         <div v-if="showSidebarText" class="min-w-0 leading-tight">
-          <div class="text-[15px] font-semibold tracking-tight text-ink">CFTP</div>
-          <div class="truncate text-xs text-slate-400">{{ copy.systemName }}</div>
+          <div class="font-display text-[17px] font-medium tracking-tight text-ink">CFTP</div>
+          <div class="truncate text-xs text-faint">{{ copy.systemName }}</div>
         </div>
         <button
-          class="ml-auto flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 md:hidden"
+          class="ml-auto flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-600 md:hidden"
           type="button"
           aria-label="关闭菜单"
           @click="mobileNavOpen = false"
@@ -221,7 +220,7 @@ onUnmounted(() => {
 
       <!-- Collapse toggle (desktop) -->
       <button
-        class="absolute -right-3.5 top-[72px] hidden h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition-colors hover:text-slate-600 md:flex"
+        class="absolute -right-3.5 top-[72px] hidden h-7 w-7 items-center justify-center rounded-full border border-edge bg-surface text-slate-400 shadow-[0_1px_2px_rgb(32_32_27/0.05)] transition-colors hover:text-slate-600 md:flex"
         type="button"
         aria-label="折叠侧边栏"
         @click="collapsed = !collapsed"
@@ -234,25 +233,25 @@ onUnmounted(() => {
         <div v-for="group in navGroups" :key="group.label" class="mb-5 last:mb-0">
           <div
             v-if="showSidebarText"
-            class="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-slate-400"
+            class="ui-overline mb-1.5 px-3 text-slate-400"
           >
             {{ group.label }}
           </div>
-          <div v-else class="mx-auto mb-3 h-px w-8 bg-hairline" />
+          <div v-else class="mx-auto mb-3 h-px w-8 bg-edge" />
           <div class="space-y-0.5">
             <RouterLink
               v-for="item in group.items"
               :key="item.path"
               :to="item.path"
-              class="group relative flex h-9 items-center gap-2.5 rounded-lg px-3 text-[13.5px] font-medium transition-colors duration-150"
+              class="group relative flex h-9 items-center gap-2.5 rounded-[9px] px-3 text-[13.5px] font-medium transition-colors duration-200"
               :class="isActivePath(item.path)
-                ? 'bg-primary-50 text-primary-700'
-                : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'"
+                ? 'bg-brass-50 text-ink'
+                : 'text-slate-600 hover:bg-slate-200/50 hover:text-slate-900'"
               @click="mobileNavOpen = false"
             >
               <span
                 v-if="isActivePath(item.path)"
-                class="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-primary-600"
+                class="absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-full bg-brass-500"
               />
               <component
                 :is="item.icon"
@@ -262,13 +261,13 @@ onUnmounted(() => {
               <span v-if="showSidebarText" class="min-w-0 flex-1 truncate">{{ item.label }}</span>
               <span
                 v-if="showSidebarText && getDotCount(item.path) > 0"
-                class="tnum flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-50 px-1.5 text-[10.5px] font-semibold text-red-600"
+                class="tnum flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger-50 px-1.5 text-[10.5px] font-semibold text-danger-600"
               >
                 {{ getDotCount(item.path) > 99 ? '99+' : getDotCount(item.path) }}
               </span>
               <span
                 v-else-if="!showSidebarText && getDotCount(item.path) > 0"
-                class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white"
+                class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-danger-600 ring-2 ring-paper-sunk"
               />
             </RouterLink>
           </div>
@@ -276,9 +275,9 @@ onUnmounted(() => {
       </nav>
 
       <!-- Footer: language + user -->
-      <div ref="userMenuRef" class="relative shrink-0 border-t border-hairline p-3">
+      <div ref="userMenuRef" class="relative shrink-0 border-t border-edge p-3">
         <button
-          class="mb-2 flex w-full items-center justify-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50"
+          class="mb-2 flex w-full items-center justify-center gap-2 rounded-[9px] border border-edge bg-surface px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-paper-sunk"
           type="button"
           :title="copy.language"
           @click="toggleLanguage"
@@ -290,7 +289,7 @@ onUnmounted(() => {
         <Transition name="menu">
           <div
             v-if="showSidebarText && userMenuOpen"
-            class="absolute inset-x-3 bottom-full z-10 mb-2 origin-bottom overflow-hidden rounded-2xl border border-edge bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04),0_16px_40px_-12px_rgb(15_23_42/0.18)]"
+            class="absolute inset-x-3 bottom-full z-10 mb-2 origin-bottom overflow-hidden rounded-[14px] border border-edge bg-surface shadow-[0_16px_40px_-16px_rgb(32_32_27/0.28)]"
           >
             <div class="flex items-center gap-3 px-4 py-3.5">
               <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-semibold text-primary-700">
@@ -298,11 +297,11 @@ onUnmounted(() => {
               </div>
               <div class="min-w-0">
                 <div class="truncate text-sm font-semibold text-ink">{{ userName }}</div>
-                <div class="truncate text-xs text-slate-400">{{ copy.roleName }}</div>
+                <div class="truncate text-xs text-faint">{{ copy.roleName }}</div>
               </div>
             </div>
             <RouterLink
-              class="flex items-center gap-2.5 border-t border-hairline px-4 py-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              class="flex items-center gap-2.5 border-t border-hairline px-4 py-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:bg-paper-sunk hover:text-slate-900"
               to="/settings"
               @click="userMenuOpen = false; mobileNavOpen = false"
             >
@@ -310,7 +309,7 @@ onUnmounted(() => {
               {{ copy.accountSettings }}
             </RouterLink>
             <button
-              class="flex w-full items-center gap-2.5 border-t border-hairline px-4 py-2.5 text-left text-[13px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              class="flex w-full items-center gap-2.5 border-t border-hairline px-4 py-2.5 text-left text-[13px] font-medium text-slate-600 transition-colors hover:bg-paper-sunk hover:text-slate-900"
               type="button"
               @click="logout"
             >
@@ -321,8 +320,8 @@ onUnmounted(() => {
         </Transition>
 
         <button
-          class="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-slate-100/70"
-          :class="showSidebarText && userMenuOpen ? 'bg-slate-100/70' : ''"
+          class="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left transition-colors hover:bg-slate-200/50"
+          :class="showSidebarText && userMenuOpen ? 'bg-slate-200/50' : ''"
           type="button"
           @click="userMenuOpen = !userMenuOpen"
         >
@@ -331,7 +330,7 @@ onUnmounted(() => {
           </div>
           <div v-if="showSidebarText" class="min-w-0">
             <div class="truncate text-[13px] font-semibold text-ink">{{ userName }}</div>
-            <div class="truncate text-xs text-slate-400">{{ copy.roleName }}</div>
+            <div class="truncate text-xs text-faint">{{ copy.roleName }}</div>
           </div>
           <ChevronDown
             v-if="showSidebarText"

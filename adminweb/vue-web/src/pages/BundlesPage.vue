@@ -1323,7 +1323,7 @@ onMounted(() => {
         <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
           <div class="flex min-w-0 flex-wrap items-center gap-3">
             <div class="min-w-0">
-              <h2 class="text-base font-semibold text-ink">{{ copy.listTitle }}</h2>
+              <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
               <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
             </div>
           <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ copy.totalText(total) }}</span>
@@ -1333,10 +1333,10 @@ onMounted(() => {
               v-for="chip in statusChips"
               :key="chip.value"
               type="button"
-              class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
               :class="statusFilter === chip.value
-                ? 'bg-primary-600 text-white shadow-sm'
-                : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+                ? 'bg-primary-600 text-white'
+                : 'border border-edge bg-surface text-slate-600 hover:bg-paper-sunk hover:text-slate-900'"
               :aria-pressed="statusFilter === chip.value"
               @click="statusFilter = chip.value"
             >
@@ -1377,7 +1377,7 @@ onMounted(() => {
                   class="ui-table-row flex w-full cursor-pointer flex-col gap-3 px-4 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20 md:grid md:grid-cols-[minmax(0,1fr)_130px_110px_70px_150px_88px] md:gap-4 md:px-6"
                   :class="[
                     rowIndex > 0 ? 'md:py-2.5' : 'md:py-3.5',
-                    mode === 'detail' && selectedId === bundleUlid(bundle) ? 'bg-primary-50/60' : rowIndex > 0 ? 'bg-slate-50/60' : '',
+                    mode === 'detail' && selectedId === bundleUlid(bundle) ? 'bg-brass-50/60' : rowIndex > 0 ? 'bg-paper-sunk/60' : '',
                   ]"
                   role="button"
                   tabindex="0"
@@ -1385,7 +1385,7 @@ onMounted(() => {
                   @keydown.enter="onRowKeydown($event, bundle)"
                   @keydown.space="onRowKeydown($event, bundle)"
                 >
-                  <div class="min-w-0" :class="rowIndex > 0 ? 'border-l-2 border-slate-200 pl-3' : ''">
+                  <div class="min-w-0" :class="rowIndex > 0 ? 'border-l-2 border-edge pl-3' : ''">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="break-words font-medium" :class="rowIndex > 0 ? 'text-sm text-slate-500' : 'text-ink'">{{ bundleName(bundle) }}</span>
                       <button
@@ -1400,7 +1400,7 @@ onMounted(() => {
                       >
                         <History class="h-3 w-3" />
                         {{ group.history.length }}
-                        <ChevronDown class="h-3 w-3 transition-transform duration-150" :class="expandedStems[group.stem] ? 'rotate-180' : ''" />
+                        <ChevronDown class="h-3 w-3 transition-transform duration-200" :class="expandedStems[group.stem] ? 'rotate-180' : ''" />
                       </button>
                       <span v-if="rowIndex > 0 && bundleStatusKey(bundle) === 'deprecated'" class="ui-badge shrink-0 bg-slate-100 text-slate-500">{{ t.common.deprecatedMuted }}</span>
                     </div>
@@ -1485,10 +1485,10 @@ onMounted(() => {
             </button>
           </div>
           <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
-            <section class="rounded-2xl border border-edge p-4 md:p-5">
+            <section class="rounded-[14px] border border-edge p-4 md:p-5">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 class="text-base font-semibold text-ink">{{ copy.createSections.linkTarget }}</h3>
+                  <h3 class="text-[15px] font-semibold text-ink">{{ copy.createSections.linkTarget }}</h3>
                   <p class="mt-1 text-sm text-slate-500">{{ copy.createSections.linkTargetDesc }}</p>
                 </div>
                 <div class="flex items-center gap-3">
@@ -1500,10 +1500,10 @@ onMounted(() => {
                 </div>
               </div>
               <div class="mt-4 grid gap-4">
-                <div v-for="(item, index) in createItems" :key="item.key" class="rounded-2xl border border-edge bg-white p-4">
+                <div v-for="(item, index) in createItems" :key="item.key" class="rounded-[14px] border border-edge bg-surface p-4">
                   <div class="grid gap-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)_auto]">
                     <label class="grid gap-1.5">
-                      <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.itemType }}</span>
+                      <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.itemType }}</span>
                       <select v-model="item.item_type" class="ui-input" @change="changeCreateItemType(item)">
                         <option v-for="option in createItemTypeOptions" :key="option.value" :value="option.value" :disabled="createItemTypeDisabled(item, option.value)">
                           {{ option.label }}
@@ -1512,19 +1512,19 @@ onMounted(() => {
                       <p class="text-xs text-slate-400">{{ copy.itemTypeHint }}</p>
                     </label>
                     <label class="grid gap-1.5">
-                      <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.linkedTarget }}</span>
+                      <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.linkedTarget }}</span>
                       <select v-model="item.ref_ulid" class="ui-input" :disabled="targetOptionsLoading || !createTargetOptions(item.item_type).length">
                         <option value="" disabled>{{ targetOptionsLoading ? copy.loadingTargets : copy.selectLinkedTarget }}</option>
                         <option v-for="option in createTargetOptions(item.item_type)" :key="option.id" :value="option.id">{{ option.title }} · {{ option.subtitle }}</option>
                       </select>
                       <p class="text-xs text-slate-400">{{ createTargetOptions(item.item_type).length ? copy.linkedTargetHint : copy.noLinkedTargets }}</p>
                     </label>
-                    <button class="mt-[26px] inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-slate-200 text-slate-400 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40" type="button" :disabled="createItems.length <= 1" :aria-label="copy.removeLinkedItem" @click="removeCreateItem(index)">
+                    <button class="mt-[26px] inline-flex h-10 w-10 items-center justify-center rounded-[9px] border border-edge text-slate-400 transition-colors hover:border-danger-200 hover:bg-danger-50 hover:text-danger-600 disabled:cursor-not-allowed disabled:opacity-40" type="button" :disabled="createItems.length <= 1" :aria-label="copy.removeLinkedItem" @click="removeCreateItem(index)">
                       <Trash2 class="h-4 w-4" />
                     </button>
                   </div>
-                  <div v-if="selectedCreateTarget(item)" class="mt-4 rounded-[10px] bg-primary-50 p-4">
-                    <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.selectedTarget }}</div>
+                  <div v-if="selectedCreateTarget(item)" class="mt-4 rounded-[9px] border border-hairline bg-paper-sunk p-4">
+                    <div class="ui-overline text-slate-400">{{ copy.selectedTarget }}</div>
                     <div class="mt-2 text-sm font-semibold text-ink">{{ selectedCreateTarget(item)?.title }}</div>
                     <div class="tnum mt-1 break-all text-xs text-slate-500">{{ selectedCreateTarget(item)?.subtitle }}</div>
                   </div>
@@ -1532,12 +1532,12 @@ onMounted(() => {
               </div>
             </section>
 
-            <section class="rounded-2xl border border-edge p-4 md:p-5">
-              <h3 class="text-base font-semibold text-ink">{{ copy.createSections.basicInfo }}</h3>
+            <section class="rounded-[14px] border border-edge p-4 md:p-5">
+              <h3 class="text-[15px] font-semibold text-ink">{{ copy.createSections.basicInfo }}</h3>
               <p class="mt-1 text-sm text-slate-500">{{ copy.createSections.basicInfoDesc }}</p>
               <div class="mt-4 grid gap-4 md:grid-cols-2">
                 <label class="grid grid-rows-[auto_auto_1.25rem] gap-1.5 md:col-span-2">
-                  <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.name }}</span>
+                  <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.name }}</span>
                   <input v-model="form.name" class="ui-input" maxlength="160" :placeholder="copy.placeholders.name" />
                   <span aria-hidden="true"></span>
                 </label>
@@ -1561,26 +1561,26 @@ onMounted(() => {
                 </div>
                 <label class="grid gap-1.5 md:col-span-2">
                   <span class="ui-label">{{ copy.fields.description }}</span>
-                  <textarea v-model="form.description" class="min-h-24 w-full rounded-[10px] border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10" maxlength="1200" :placeholder="copy.placeholders.description" />
+                  <textarea v-model="form.description" class="min-h-24 w-full rounded-[9px] border border-edge bg-surface px-3 py-2.5 text-sm text-ink transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12" maxlength="1200" :placeholder="copy.placeholders.description" />
                 </label>
               </div>
             </section>
 
-            <details class="rounded-2xl border border-edge bg-white p-4 md:p-5 mt-4">
+            <details class="rounded-[14px] border border-edge bg-surface p-4 md:p-5 mt-4">
               <summary class="cursor-pointer text-sm font-medium text-slate-700">{{ (copy as any).advancedConfig || "高级配置" }}</summary>
               <div class="mt-4 grid gap-4 md:grid-cols-2">
                 <label class="grid grid-rows-[auto_auto_1.25rem] gap-1.5 md:col-span-2">
-                  <span class="ui-label"><span class="mr-1 text-red-500" aria-hidden="true">*</span>{{ copy.fields.bundleGpath }}</span>
+                  <span class="ui-label"><span class="mr-1 text-danger-600" aria-hidden="true">*</span>{{ copy.fields.bundleGpath }}</span>
                   <input v-model="form.bundle_gpath" class="ui-input" :placeholder="copy.placeholders.bundleGpath" />
                   <p class="text-xs text-slate-400">{{ copy.bundleGpathHint }}</p>
                 </label>
                 <label class="grid gap-1.5 md:col-span-2 xl:col-span-1">
                   <span class="ui-label">{{ copy.fields.itemsJson }}</span>
-                  <textarea :value="createItemsJson" readonly class="tnum min-h-[180px] w-full rounded-[10px] border border-slate-200 bg-slate-50 p-3 font-mono text-xs leading-6 text-slate-600 focus:outline-none" />
+                  <textarea :value="createItemsJson" readonly class="tnum min-h-[180px] w-full rounded-[9px] border border-edge bg-paper-sunk p-3 font-mono text-xs leading-6 text-slate-600 focus:outline-none" />
                 </label>
                 <label class="grid gap-1.5">
                   <span class="ui-label">{{ copy.fields.pricingJson }}</span>
-                  <textarea v-model="form.pricing_json" class="tnum min-h-[180px] w-full rounded-[10px] border border-slate-200 bg-white p-3 font-mono text-xs leading-6 text-slate-900 transition-colors focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10" />
+                  <textarea v-model="form.pricing_json" class="tnum min-h-[180px] w-full rounded-[9px] border border-edge bg-surface p-3 font-mono text-xs leading-6 text-ink transition-colors focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12" />
                   <p class="text-xs text-slate-400">{{ copy.pricingJsonCreateHint }}</p>
                 </label>
               </div>
@@ -1612,7 +1612,7 @@ onMounted(() => {
                   <h2 class="break-words text-base font-semibold text-ink md:text-lg">{{ bundleName(selected) }}</h2>
                   <span class="ui-badge shrink-0" :class="badgeClass(bundleStatusBadgeValue(selected))">{{ bundleStatusLabel(selected) }}</span>
                 </div>
-                <div class="tnum mt-2 text-2xl font-bold text-ink md:text-3xl">{{ displayPrice(selected) }}</div>
+                <div class="ui-stat-value mt-2 text-[26px] text-brass-700 md:text-[30px]">{{ displayPrice(selected) }}</div>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                   <UlidChip :value="selectedId" />
                   <span class="tnum text-xs text-slate-400">{{ copy.summary.version }} {{ selected?.version ?? 0 }}</span>
@@ -1643,8 +1643,8 @@ onMounted(() => {
           <div class="min-h-0 flex-1 overflow-hidden">
             <main class="h-full min-h-0 max-h-none min-w-0 overflow-y-auto p-4 md:h-[60vh] md:min-h-[360px] md:max-h-[620px] md:p-6">
               <div v-if="activeTab === 'summary'" class="space-y-5">
-                <section class="rounded-2xl border border-edge p-4 md:p-5">
-                  <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.pricingPreview.linkedItems }}</div>
+                <section class="rounded-[14px] border border-edge p-4 md:p-5">
+                  <div class="ui-overline text-slate-400">{{ copy.pricingPreview.linkedItems }}</div>
                   <div v-if="linkedItemsDisplay.length" class="mt-3 flex flex-col gap-2.5">
                     <div v-for="item in linkedItemsDisplay" :key="`${item.kind}-${item.ref}`" class="flex flex-wrap items-center gap-2">
                       <span class="ui-badge shrink-0 bg-slate-100 text-slate-600">{{ item.typeLabel }}</span>
@@ -1666,11 +1666,11 @@ onMounted(() => {
                   </div>
                   <div v-else class="mt-3 text-sm text-slate-500">{{ copy.pricingPreview.emptyJson }}</div>
                 </section>
-                <section class="rounded-2xl border border-edge p-4 md:p-5">
-                  <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.summary.description }}</div>
+                <section class="rounded-[14px] border border-edge p-4 md:p-5">
+                  <div class="ui-overline text-slate-400">{{ copy.summary.description }}</div>
                   <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{{ form.description || "-" }}</p>
                 </section>
-                <section class="rounded-2xl border border-edge p-4 md:p-5">
+                <section class="rounded-[14px] border border-edge p-4 md:p-5">
                   <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
                     <div
                       v-for="field in selectedFields"
@@ -1678,7 +1678,7 @@ onMounted(() => {
                       class="min-w-0"
                       :class="isStructuredValue(field.value) ? 'sm:col-span-2 xl:col-span-3' : ''"
                     >
-                      <dt class="text-xs font-medium uppercase tracking-wider text-slate-400" :class="isStructuredValue(field.value) ? 'sr-only' : ''">{{ field.label }}</dt>
+                      <dt class="ui-overline text-slate-400" :class="isStructuredValue(field.value) ? 'sr-only' : ''">{{ field.label }}</dt>
                       <dd class="m-0 mt-1">
                         <UlidChip v-if="isIdDetailField(field.key)" :value="String(field.value ?? '')" />
                         <JsonPreview
@@ -1714,7 +1714,7 @@ onMounted(() => {
                   </label>
                   <label class="grid gap-1.5 md:col-span-2">
                     <span class="ui-label">{{ copy.fields.description }}</span>
-                    <textarea v-model="form.description" class="min-h-28 w-full rounded-[10px] border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10" maxlength="1200" />
+                    <textarea v-model="form.description" class="min-h-28 w-full rounded-[9px] border border-edge bg-surface px-3 py-2.5 text-sm text-ink transition-colors placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12" maxlength="1200" />
                   </label>
                   <label class="grid gap-1.5 md:col-span-2">
                     <span class="ui-label">{{ copy.fields.thumbnailFileHash }}</span>
@@ -1730,7 +1730,7 @@ onMounted(() => {
                   </div>
                 </div>
 
-                <details class="rounded-2xl border border-edge bg-white p-4 md:p-5 mt-6 mb-4">
+                <details class="rounded-[14px] border border-edge bg-surface p-4 md:p-5 mt-6 mb-4">
                   <summary class="cursor-pointer text-sm font-medium text-slate-700">{{ (copy as any).advancedConfig || "高级配置" }}</summary>
                   <div class="mt-4 grid gap-4">
                     <label class="grid gap-1.5">
@@ -1749,10 +1749,10 @@ onMounted(() => {
               </div>
 
               <div v-else-if="activeTab === 'pricing'" class="space-y-5">
-                <section class="rounded-2xl bg-primary-50 p-4 md:p-5">
+                <section class="rounded-[14px] border border-edge bg-paper-sunk p-4 md:p-5">
                   <div class="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                      <h3 class="text-base font-semibold text-ink">{{ copy.relink.title }}</h3>
+                      <h3 class="text-[15px] font-semibold text-ink">{{ copy.relink.title }}</h3>
                       <p class="mt-1 text-sm text-slate-600">{{ copy.relink.description }}</p>
                     </div>
                     <button class="ui-btn ui-btn-secondary" type="button" :disabled="targetOptionsLoading" @click="loadCreateTargetOptions">
@@ -1761,8 +1761,8 @@ onMounted(() => {
                     </button>
                   </div>
                   <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]">
-                    <div class="rounded-[10px] bg-white p-4">
-                      <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.relink.currentPipeline }}</div>
+                    <div class="rounded-[9px] border border-hairline bg-surface p-4">
+                      <div class="ui-overline text-slate-400">{{ copy.relink.currentPipeline }}</div>
                       <div v-if="currentPipelineRef" class="mt-2"><UlidChip :value="currentPipelineRef" /></div>
                       <div v-else class="mt-2 text-sm text-slate-500">{{ copy.relink.noPipelineBinding }}</div>
                     </div>
@@ -1783,10 +1783,10 @@ onMounted(() => {
                     </div>
                   </div>
                 </section>
-                <section class="rounded-2xl border border-edge p-4 md:p-5">
+                <section class="rounded-[14px] border border-edge p-4 md:p-5">
                   <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h3 class="text-base font-semibold text-ink">{{ copy.pricingEditorTitle }}</h3>
+                      <h3 class="text-[15px] font-semibold text-ink">{{ copy.pricingEditorTitle }}</h3>
                       <p class="mt-1 text-sm text-slate-500">{{ copy.pricingEditorDescription }}</p>
                     </div>
                     <div v-if="pricingTargetsLoading" class="inline-flex items-center gap-2 text-xs text-slate-400">
@@ -1801,10 +1801,10 @@ onMounted(() => {
                     :membership-options="linkedMembershipPricingOptions"
                   />
                 </section>
-                <section class="rounded-2xl border border-edge p-4 md:p-5">
+                <section class="rounded-[14px] border border-edge p-4 md:p-5">
                   <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h3 class="text-base font-semibold text-ink">{{ copy.pricingPreview.title }}</h3>
+                      <h3 class="text-[15px] font-semibold text-ink">{{ copy.pricingPreview.title }}</h3>
                       <p class="mt-1 text-sm text-slate-500">{{ copy.pricingPreview.description }}</p>
                     </div>
                     <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">
@@ -1813,10 +1813,10 @@ onMounted(() => {
                   </div>
 
                   <div class="mt-5 grid gap-4 xl:grid-cols-2">
-                    <div class="rounded-2xl border border-edge bg-white p-4">
+                    <div class="rounded-[14px] border border-edge bg-surface p-4">
                       <h4 class="text-sm font-semibold text-ink">{{ copy.pricingPreview.linkedItems }}</h4>
                       <div v-if="linkedItemsPreview.length" class="mt-3 grid gap-2">
-                        <div v-for="item in linkedItemsPreview" :key="`${item.type}-${item.ref}`" class="rounded-[10px] bg-slate-50 p-3 text-sm">
+                        <div v-for="item in linkedItemsPreview" :key="`${item.type}-${item.ref}`" class="rounded-[9px] bg-paper-sunk p-3 text-sm">
                             <div class="font-medium text-slate-600">{{ copy.pricingPreview.itemType }}: {{ linkedItemTypeLabel(item.type) }}</div>
                           <div class="mt-1 flex flex-wrap items-center gap-1.5">
                             <span class="text-xs font-medium text-slate-500">{{ copy.pricingPreview.itemRef }}</span>
@@ -1824,46 +1824,46 @@ onMounted(() => {
                           </div>
                         </div>
                       </div>
-                      <div v-else class="mt-3 rounded-[10px] border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
+                      <div v-else class="mt-3 rounded-[9px] border border-dashed border-edge p-4 text-center text-sm text-slate-500">
                         {{ copy.pricingPreview.emptyJson }}
                       </div>
                     </div>
 
-                    <div class="rounded-2xl border border-edge bg-white p-4">
+                    <div class="rounded-[14px] border border-edge bg-surface p-4">
                       <h4 class="text-sm font-semibold text-ink">{{ copy.pricingPreview.otherConfig }}</h4>
                       <div v-if="pricingPreview" class="mt-3 grid gap-2 text-sm">
-                        <div class="rounded-[10px] bg-slate-50 p-3">
+                        <div class="rounded-[9px] bg-paper-sunk p-3">
                           <span class="font-medium text-slate-500">{{ copy.pricingPreview.packageCoupon }}</span>
                           <div class="tnum mt-1 break-all font-mono text-xs text-primary-700">{{ pricingPreview.packageCoupon }}</div>
                         </div>
                         <div class="grid gap-2 sm:grid-cols-2">
-                          <div class="rounded-[10px] bg-slate-50 p-3">
+                          <div class="rounded-[9px] bg-paper-sunk p-3">
                             <span class="font-medium text-slate-500">{{ copy.pricingPreview.memberships }}</span>
                             <div class="tnum mt-1 text-lg font-semibold text-ink">{{ pricingPreview.memberships }}</div>
                           </div>
-                          <div class="rounded-[10px] bg-slate-50 p-3">
+                          <div class="rounded-[9px] bg-paper-sunk p-3">
                             <span class="font-medium text-slate-500">{{ copy.pricingPreview.qualReviews }}</span>
                             <div class="tnum mt-1 text-lg font-semibold text-ink">{{ pricingPreview.qualReviews }}</div>
                           </div>
                         </div>
                       </div>
-                      <div v-else class="mt-3 rounded-[10px] border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
+                      <div v-else class="mt-3 rounded-[9px] border border-dashed border-edge p-4 text-center text-sm text-slate-500">
                         {{ copy.pricingPreview.invalidJson }}
                       </div>
                     </div>
                   </div>
 
                   <div v-if="pricingPreview" class="mt-4 grid gap-4">
-                    <div class="overflow-hidden rounded-2xl border border-edge bg-white">
+                    <div class="overflow-hidden rounded-[14px] border border-edge bg-surface">
                       <div class="border-b border-hairline px-4 py-3 text-sm font-semibold text-ink">{{ copy.pricingPreview.unitsTitle }}</div>
                       <div v-if="pricingPreview.units.length" class="divide-y divide-hairline">
                         <div v-for="(unit, unitIndex) in pricingPreview.units" :key="unit.unitId || `unit-${unitIndex}`" class="grid gap-3 p-4 xl:grid-cols-[240px_1fr]">
                           <div>
-                            <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.pricingPreview.unitId }}</div>
+                            <div class="ui-overline text-slate-400">{{ copy.pricingPreview.unitId }}</div>
                             <div class="mt-1"><UlidChip :value="unit.unitId" :truncate="false" /></div>
                           </div>
                           <div v-if="unit.prices.length" class="grid gap-3 lg:grid-cols-3">
-                            <div v-for="price in unit.prices" :key="`${unit.unitId}-${price.label}`" class="rounded-[10px] bg-slate-50 p-3">
+                            <div v-for="price in unit.prices" :key="`${unit.unitId}-${price.label}`" class="rounded-[9px] bg-paper-sunk p-3">
                               <div class="text-sm font-medium text-ink">{{ price.label }}</div>
                               <div class="mt-2 text-xs font-medium text-slate-500">{{ copy.pricingPreview.priceId }}</div>
                               <div class="tnum break-all font-mono text-xs text-primary-700">{{ price.priceId }}</div>
@@ -1871,7 +1871,7 @@ onMounted(() => {
                               <div class="tnum break-all font-mono text-xs text-slate-600">{{ price.productId }}</div>
                             </div>
                           </div>
-                          <div v-else class="rounded-[10px] border border-dashed border-slate-200 p-4 text-sm text-slate-500">
+                          <div v-else class="rounded-[9px] border border-dashed border-edge p-4 text-sm text-slate-500">
                             {{ copy.pricingPreview.notConfigured }}
                           </div>
                         </div>
@@ -1879,20 +1879,20 @@ onMounted(() => {
                       <div v-else class="px-4 py-6 text-center text-sm text-slate-500">{{ copy.pricingPreview.notConfigured }}</div>
                     </div>
 
-                    <div class="overflow-hidden rounded-2xl border border-edge bg-white">
+                    <div class="overflow-hidden rounded-[14px] border border-edge bg-surface">
                       <div class="border-b border-hairline px-4 py-3 text-sm font-semibold text-ink">{{ copy.pricingPreview.unlocksTitle }}</div>
                       <div v-if="pricingPreview.unlocks.length" class="divide-y divide-hairline">
                         <div v-for="unlock in pricingPreview.unlocks" :key="unlock.targetId" class="grid gap-3 p-4 md:grid-cols-3">
                           <div>
-                            <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.pricingPreview.unlockTarget }}</div>
+                            <div class="ui-overline text-slate-400">{{ copy.pricingPreview.unlockTarget }}</div>
                             <div class="mt-1"><UlidChip :value="unlock.targetId" :truncate="false" /></div>
                           </div>
                           <div>
-                            <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.pricingPreview.priceId }}</div>
+                            <div class="ui-overline text-slate-400">{{ copy.pricingPreview.priceId }}</div>
                             <div class="tnum mt-1 break-all font-mono text-xs text-primary-700">{{ unlock.priceId }}</div>
                           </div>
                           <div>
-                            <div class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ copy.pricingPreview.productId }}</div>
+                            <div class="ui-overline text-slate-400">{{ copy.pricingPreview.productId }}</div>
                             <div class="tnum mt-1 break-all font-mono text-xs text-slate-600">{{ unlock.productId }}</div>
                           </div>
                         </div>
@@ -1901,17 +1901,17 @@ onMounted(() => {
                     </div>
                   </div>
 
-                  <details class="mt-5 rounded-2xl border border-edge bg-white p-4 md:p-5">
+                  <details class="mt-5 rounded-[14px] border border-edge bg-surface p-4 md:p-5">
                     <summary class="cursor-pointer text-sm font-medium text-slate-700">{{ copy.advancedJsonTitle }}</summary>
                     <p class="mt-2 text-sm text-slate-500">{{ copy.advancedJsonHint }}</p>
                     <div class="mt-4 grid gap-4 xl:grid-cols-2">
                       <label class="grid gap-1.5">
                         <span class="ui-label">{{ copy.fields.itemsJson }}</span>
-                        <textarea v-model="form.items_json" class="tnum min-h-[180px] w-full rounded-[10px] border border-slate-200 bg-slate-50 p-3 font-mono text-xs leading-6 text-slate-700 transition-colors focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10" />
+                        <textarea v-model="form.items_json" class="tnum min-h-[180px] w-full rounded-[9px] border border-edge bg-paper-sunk p-3 font-mono text-xs leading-6 text-slate-700 transition-colors focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12" />
                       </label>
                       <label class="grid gap-1.5">
                         <span class="ui-label">{{ copy.fields.pricingJson }}</span>
-                        <textarea v-model="form.pricing_json" class="tnum min-h-[180px] w-full rounded-[10px] border border-slate-200 bg-white p-3 font-mono text-xs leading-6 text-slate-900 transition-colors focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/10" />
+                        <textarea v-model="form.pricing_json" class="tnum min-h-[180px] w-full rounded-[9px] border border-edge bg-surface p-3 font-mono text-xs leading-6 text-ink transition-colors focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/12" />
                         <p class="text-xs text-slate-400">{{ copy.pricingJsonCreateHint }}</p>
                       </label>
                     </div>
@@ -1920,8 +1920,8 @@ onMounted(() => {
               </div>
 
               <div v-else-if="activeTab === 'actions'" class="space-y-5">
-                <div class="rounded-2xl border border-edge p-4 md:p-5">
-                  <h3 class="text-base font-semibold text-ink">{{ copy.actionsTitle }}</h3>
+                <div class="rounded-[14px] border border-edge p-4 md:p-5">
+                  <h3 class="text-[15px] font-semibold text-ink">{{ copy.actionsTitle }}</h3>
                   <p class="mt-1 text-sm text-slate-500">{{ copy.actionsDescription }}</p>
                   <div class="mt-4 flex flex-col flex-wrap gap-3 sm:flex-row">
                     <button v-if="canCloneSelectedBundle" class="ui-btn ui-btn-secondary" type="button" :disabled="statusActionBusy" @click="duplicateBundle">
@@ -1936,7 +1936,7 @@ onMounted(() => {
                     </button>
                   </div>
                 </div>
-                <section v-if="canDeprecateSelectedBundle || canDeleteSelectedBundle" class="rounded-2xl border border-danger-200 bg-danger-50/40 p-4 md:p-5">
+                <section v-if="canDeprecateSelectedBundle || canDeleteSelectedBundle" class="rounded-[14px] border border-danger-200 bg-danger-50/40 p-4 md:p-5">
                   <h3 class="flex items-center gap-2 text-sm font-semibold text-danger-600">
                     <TriangleAlert class="h-4 w-4" />
                     {{ t.common.dangerZone }}
@@ -1991,7 +1991,7 @@ onMounted(() => {
             </div>
             <main class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
               <p class="text-sm text-slate-600">{{ copy.deleteConfirmDescription }}</p>
-              <div class="mt-4 rounded-[10px] bg-slate-50 p-4">
+              <div class="mt-4 rounded-[12px] border border-hairline bg-paper-sunk p-4">
                 <div class="text-sm font-semibold text-ink">{{ bundleName(selected) }}</div>
                 <div class="mt-1"><UlidChip :value="selectedId" /></div>
               </div>

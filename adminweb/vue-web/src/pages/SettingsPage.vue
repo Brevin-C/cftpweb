@@ -212,12 +212,12 @@ onMounted(() => {
       <!-- Section header -->
       <div class="flex items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-ink">{{ activeSection === "profile" ? copy.sections.profile.title : copy.sections.password.title }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink">{{ activeSection === "profile" ? copy.sections.profile.title : copy.sections.password.title }}</h2>
           <p class="mt-1 text-sm text-slate-500">
             {{ activeSection === "profile" ? copy.sections.profile.detail : copy.sections.password.detail }}
           </p>
         </div>
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-slate-50 text-slate-400">
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-edge text-slate-400">
           <UserRound v-if="activeSection === 'profile'" class="h-4 w-4" />
           <Shield v-else class="h-4 w-4" />
         </span>
@@ -292,14 +292,14 @@ onMounted(() => {
         <div class="grid gap-4 md:grid-cols-2">
           <label class="grid gap-1.5">
             <span class="ui-label inline-flex items-center">
-              <span class="mr-1 text-red-500" aria-hidden="true">*</span>
+              <span class="mr-1 text-danger-600" aria-hidden="true">*</span>
               {{ copy.labels.oldPassword }}
             </span>
             <input v-model="oldPassword" autocomplete="current-password" class="ui-input" maxlength="128" required type="password" />
           </label>
           <label class="grid gap-1.5">
             <span class="ui-label inline-flex items-center">
-              <span class="mr-1 text-red-500" aria-hidden="true">*</span>
+              <span class="mr-1 text-danger-600" aria-hidden="true">*</span>
               {{ copy.labels.newPassword }}
             </span>
             <input v-model="newPassword" autocomplete="new-password" class="ui-input" maxlength="128" minlength="8" required type="password" />
@@ -307,7 +307,7 @@ onMounted(() => {
           </label>
           <label class="grid gap-1.5 md:col-span-2">
             <span class="ui-label inline-flex items-center">
-              <span class="mr-1 text-red-500" aria-hidden="true">*</span>
+              <span class="mr-1 text-danger-600" aria-hidden="true">*</span>
               {{ copy.labels.confirmPassword }}
             </span>
             <input v-model="confirmPassword" autocomplete="new-password" class="ui-input" maxlength="128" minlength="8" required type="password" />

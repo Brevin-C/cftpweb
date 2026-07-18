@@ -83,10 +83,10 @@ function statusLabel(value: unknown) {
 
 function statusBadgeClass(value: unknown) {
   const status = Number(value)
-  if (status === 1) return "bg-amber-50 text-amber-700"
-  if (status === 2) return "bg-sky-50 text-sky-700"
-  if (status === 3) return "bg-emerald-50 text-emerald-700"
-  if (status === 4) return "bg-red-50 text-red-700"
+  if (status === 1) return "bg-warning-50 text-warning-700"
+  if (status === 2) return "bg-info-50 text-info-700"
+  if (status === 3) return "bg-success-50 text-success-700"
+  if (status === 4) return "bg-danger-50 text-danger-700"
   return "bg-slate-100 text-slate-600"
 }
 
@@ -195,7 +195,7 @@ onMounted(() => load(1))
     <section class="ui-card mt-6 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-ink">{{ copy.listTitle }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink">{{ copy.listTitle }}</h2>
           <p class="mt-1 text-sm text-slate-500">{{ copy.listDescription }}</p>
         </div>
         <span class="tnum ui-badge shrink-0 bg-slate-100 text-slate-600">{{ copy.totalText(total) }}</span>
@@ -205,10 +205,10 @@ onMounted(() => load(1))
           v-for="chip in statusChips"
           :key="chip.value"
           type="button"
-          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/20"
+          class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
           :class="statusFilter === chip.value
-            ? 'bg-primary-600 text-white shadow-sm'
-            : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'"
+            ? 'bg-primary-600 text-white'
+            : 'border border-edge bg-surface text-slate-600 hover:bg-paper-sunk hover:text-slate-900'"
           :aria-pressed="statusFilter === chip.value"
           @click="toggleStatusChip(chip.value)"
         >
@@ -251,7 +251,7 @@ onMounted(() => load(1))
           v-for="request in filteredRequests"
           :key="requestUlid(request)"
           class="ui-table-row grid cursor-pointer gap-3 px-4 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/20 md:grid-cols-[minmax(0,1fr)_160px_180px_112px] md:items-center md:gap-5 md:px-5"
-          :class="detailOpen && requestUlid(selected || {}) === requestUlid(request) ? 'bg-primary-50/60' : ''"
+          :class="detailOpen && requestUlid(selected || {}) === requestUlid(request) ? 'bg-brass-50/60' : ''"
           role="button"
           tabindex="0"
           @click="openRequest(request)"
@@ -306,7 +306,7 @@ onMounted(() => load(1))
           <section class="ui-modal-panel max-w-[1120px]">
             <div class="flex items-start justify-between gap-4 border-b border-hairline px-4 py-4 md:px-6 md:py-5">
               <div class="flex min-w-0 items-start gap-3">
-                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-primary-50 text-primary-700">
+                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] bg-primary-50 text-primary-700">
                   <FileBadge class="h-5 w-5" />
                 </span>
                 <div class="min-w-0">
@@ -325,7 +325,7 @@ onMounted(() => load(1))
             </div>
 
             <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
-              <div class="rounded-2xl bg-primary-50 p-4 md:p-5">
+              <div class="rounded-[14px] bg-primary-50 p-4 md:p-5">
                 <div class="flex items-center gap-2 text-sm font-medium text-primary-700">
                   <FileBadge class="h-4 w-4" />
                   {{ copy.currentRequest }}
@@ -337,8 +337,8 @@ onMounted(() => load(1))
               </div>
 
               <div class="grid gap-4 md:grid-cols-2">
-                <div v-for="field in detailFields" :key="field.key" class="rounded-2xl bg-slate-50 p-4">
-                  <span class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ field.label }}</span>
+                <div v-for="field in detailFields" :key="field.key" class="rounded-[14px] bg-paper-sunk p-4">
+                  <span class="ui-overline text-slate-400">{{ field.label }}</span>
                   <div v-if="isIdField(field.key, field.value)" class="mt-1.5">
                     <UlidChip :value="field.value" :truncate="false" />
                   </div>
